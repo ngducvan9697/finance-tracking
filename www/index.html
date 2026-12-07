@@ -63,6 +63,30 @@
 .hover\:bg-slate-800:hover {
   background-color: #1e293b;
 }
+.bg-amber-50\/70 {
+  background-color: rgba(255, 251, 235, 0.7);
+}
+.bg-emerald-50\/70 {
+  background-color: rgba(236, 253, 245, 0.7);
+}
+.bg-rose-50\/50 {
+  background-color: rgba(255, 241, 242, 0.5);
+}
+.border-amber-100 {
+  border-color: #fef3c7;
+}
+.text-amber-800 {
+  color: #92400e;
+}
+.text-amber-700 {
+  color: #b45309;
+}
+.w-36 {
+  width: 9rem;
+}
+.w-32 {
+  width: 8rem;
+}
     
   </style>
 </head>
@@ -159,6 +183,7 @@
     };
 
     let dashboardMonth = null; // YYYY-MM đang xem ở Tổng kết tháng (null = tháng hiện tại)
+    let dashboardChartMode = 'other'; // 'other' (chi tiêu phát sinh) | 'net' (biến động tiền ròng)
     let currentTab = 'dashboard';
     let currentPlanSubTab = 'loans';  // 'loans' | 'subs' | 'savings'
     let scheduleFilterStatus = 'all'; // 'all' | 'unpaid' | 'paid'
@@ -169,6 +194,17 @@
     function formatVND(amount) {
       const num = Math.round(Number(amount) || 0);
       return num.toLocaleString('vi-VN') + ' ₫';
+    }
+
+    // Helper: Format rút gọn cho biểu đồ (VD: 8.5tr, 500k)
+    function formatShortVND(amount) {
+      const n = Number(amount) || 0;
+      const abs = Math.abs(n);
+      const sign = n < 0 ? '-' : '';
+      if (abs >= 1e9) return sign + (abs / 1e9).toFixed(1).replace(/\.0$/, '') + 'tỷ';
+      if (abs >= 1e6) return sign + (abs / 1e6).toFixed(1).replace(/\.0$/, '') + 'tr';
+      if (abs >= 1e3) return sign + Math.round(abs / 1e3) + 'k';
+      return sign + Math.round(abs);
     }
 
     // Helper: Current YYYY-MM
@@ -244,7 +280,7 @@
       const amt = Number(amount) || 0;
       if (acc.type === 'Credit') {
         const curUsed = Number(acc.used) || 0;
-        acc.used = direction === 'out' ? curUsed + amt : Math.max(0, curUsed - amt);
+        acc.used = Math.max(0, direction === 'out' ? curUsed + amt : curUsed - amt);
       } else {
         const curBal = Number(acc.balance) || 0;
         acc.balance = direction === 'out' ? curBal - amt : curBal + amt;
@@ -294,7 +330,7 @@ function getCapPlugin(name) {
         ['startDate', 'start_date', 'TEXT'], ['principal', 'principal', 'REAL'],
         ['interestRate', 'interest_rate', 'REAL'], ['rateUnit', 'rate_unit', 'TEXT'], ['calcMethod', 'calc_method', 'TEXT'],
         ['settled', 'settled', 'BOOL'], ['settledDate', 'settled_date', 'TEXT'], ['settledAmount', 'settled_amount', 'REAL'],
-        ['accountId', 'account_id', 'TEXT']
+        ['accountId', 'account_id', 'TEXT'], ['settledAccountId', 'settled_account_id', 'TEXT']
       ],
       snapshots: [['at', 'at', 'TEXT'], ['total', 'total', 'REAL'], ['creditDebt', 'credit_debt', 'REAL']]
     };
@@ -376,6 +412,7 @@ function getCapPlugin(name) {
         sv.settledDate = sv.settledDate || '';
         sv.settledAmount = Number(sv.settledAmount) || 0;
         sv.accountId = sv.accountId || '';
+        sv.settledAccountId = sv.settledAccountId || '';
       });
       out.snapshots.forEach(sn => {
         sn.total = Number(sn.total) || 0;
@@ -431,7 +468,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
             'ALTER TABLE "savings" ADD COLUMN "settled" INTEGER;',
             'ALTER TABLE "savings" ADD COLUMN "settled_date" TEXT;',
             'ALTER TABLE "savings" ADD COLUMN "settled_amount" REAL;',
-            'ALTER TABLE "savings" ADD COLUMN "account_id" TEXT;'
+            'ALTER TABLE "savings" ADD COLUMN "account_id" TEXT;',
+            'ALTER TABLE "savings" ADD COLUMN "settled_account_id" TEXT;'
           ]) {
             try { await p.execute({ database: DB_NAME, statements: alter, transaction: false }); } catch (e) { /* cột đã tồn tại */ }
           }
@@ -672,13 +710,30 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       return (Number(sn.total) || 0) - (Number(sn.creditDebt) || 0);
     }
 
+    // Gom tối đa 1 snapshot/ngày để tránh phình dữ liệu & tối ưu tốc độ ghi SQLite
     function recordAssetSnapshot() {
-      state.snapshots.push({
-        id: uid('snap'),
-        at: nowStamp(),
-        total: totalAssetsNow(),
-        creditDebt: totalCreditDebtNow()
-      });
+      const stamp = nowStamp();
+      const todayKey = stamp.slice(0, 10);
+      const total = totalAssetsNow();
+      const creditDebt = totalCreditDebtNow();
+
+      let existingIdx = -1;
+      for (let i = state.snapshots.length - 1; i >= 0; i--) {
+        if (state.snapshots[i].at && state.snapshots[i].at.slice(0, 10) === todayKey) {
+          existingIdx = i;
+          break;
+        }
+      }
+      if (existingIdx !== -1) {
+        state.snapshots[existingIdx] = {
+          ...state.snapshots[existingIdx],
+          at: stamp,
+          total,
+          creditDebt
+        };
+      } else {
+        state.snapshots.push({ id: uid('snap'), at: stamp, total, creditDebt });
+      }
     }
 
     // Lần đầu (chưa có mốc nào): lấy vị thế tiền ròng hiện tại làm mốc gốc
@@ -718,13 +773,24 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         .filter(i => i.received && i.date && i.date.slice(0, 7) === monthKey)
         .reduce((s, i) => s + (Number(i.amount) || 0), 0);
 
-      // Suy ra chi tiêu phát sinh: (L_đầu + Thu_nhận - Chi_cố_định) - L_cuối
+      // Tiền chuyển đi mở sổ tiết kiệm (có trừ ví) & tiền tất toán sổ nhận về ví trong tháng
+      const depositOut = state.savings
+        .filter(sv => sv.kind === 'deposit' && sv.accountId && sv.startDate && sv.startDate.slice(0, 7) === monthKey)
+        .reduce((s, sv) => s + (Number(sv.principal) || 0), 0);
+
+      const depositIn = state.savings
+        .filter(sv => sv.kind === 'deposit' && sv.settled && sv.settledAccountId && sv.settledDate && sv.settledDate.slice(0, 7) === monthKey)
+        .reduce((s, sv) => s + (Number(sv.settledAmount) || 0), 0);
+
+      // Suy ra chi tiêu phát sinh: (L_đầu + Thu_nhận + Tất_toán_sổ - Chi_cố_định - Mở_sổ) - L_cuối
       // Nếu > 0: chi tiêu cho các khoản khác; nếu < 0: thu nhập ngoài ghi chép
-      const otherExpense = (net !== null) ? (receivedIncome - paid - net) : null;
+      const otherExpense = (net !== null) ? (receivedIncome + depositIn - paid - depositOut - net) : null;
 
       return {
         monthKey, last, prev, lastNet, prevNet, net,
         receivedIncome,
+        depositOut,
+        depositIn,
         otherExpense,
         paid,
         total: sum(items),
@@ -806,6 +872,75 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       const cur = dashboardMonth || getCurrentMonthKey();
       dashboardMonth = addMonths(`${cur}-01`, delta).slice(0, 7);
       renderApp();
+    }
+
+    function setDashboardChartMode(mode) {
+      dashboardChartMode = mode;
+      renderApp();
+    }
+
+    // Biểu đồ cột SVG thuần cho xu hướng 6 tháng gần nhất
+    function renderTrendChart(curMonthKey) {
+      const months = [];
+      for (let i = -5; i <= 0; i++) {
+        const mk = addMonths(`${curMonthKey}-01`, i).slice(0, 7);
+        const ms = monthSummary(mk);
+        const val = dashboardChartMode === 'net' ? ms.net : ms.otherExpense;
+        months.push({ mk, label: 'T' + Number(mk.slice(5, 7)), val });
+      }
+
+      const validVals = months.map(m => m.val).filter(v => v !== null);
+      if (validVals.length === 0) {
+        return `<div class="text-center py-5 text-xs text-slate-400">Chưa đủ mốc chốt số dư để vẽ biểu đồ xu hướng 6 tháng.</div>`;
+      }
+
+      const maxAbs = Math.max(1, ...validVals.map(v => Math.abs(v)));
+      const hasNeg = validVals.some(v => v < 0);
+      const W = 320, H = 136;
+      const topPad = 20, bottomPad = 24;
+      const plotH = H - topPad - bottomPad;
+      const zeroY = hasNeg ? (topPad + plotH * 0.55) : (topPad + plotH);
+      const maxPosH = zeroY - topPad;
+      const maxNegH = (topPad + plotH) - zeroY;
+      const colW = W / months.length;
+
+      const bars = months.map((m, idx) => {
+        const cx = idx * colW + colW / 2;
+        const barW = 24;
+        const x = cx - barW / 2;
+
+        if (m.val === null) {
+          return `
+            <line x1="${x}" y1="${zeroY}" x2="${x + barW}" y2="${zeroY}" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="3,2" />
+            <text x="${cx}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#94a3b8" font-weight="600">${m.label}</text>
+          `;
+        }
+
+        const isPos = m.val >= 0;
+        let bh = Math.max(4, (Math.abs(m.val) / maxAbs) * (isPos ? maxPosH : maxNegH));
+        if (m.val === 0) bh = 2;
+        const y = isPos ? (zeroY - bh) : zeroY;
+
+        let fill = '#f59e0b';
+        if (dashboardChartMode === 'net') fill = isPos ? '#10b981' : '#f43f5e';
+        else fill = isPos ? '#f59e0b' : '#10b981';
+
+        const valY = isPos ? Math.max(11, y - 4) : Math.min(H - 19, y + bh + 10);
+        const isCurrent = m.mk === curMonthKey;
+
+        return `
+          <rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="6" fill="${fill}" opacity="${isCurrent ? '1' : '0.78'}" />
+          <text x="${cx}" y="${valY}" text-anchor="middle" font-size="9" fill="#475569" font-weight="700">${formatShortVND(m.val)}</text>
+          <text x="${cx}" y="${H - 6}" text-anchor="middle" font-size="10" fill="${isCurrent ? '#1d4ed8' : '#64748b'}" font-weight="${isCurrent ? '800' : '600'}">${m.label}</text>
+        `;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-36 overflow-visible">
+          <line x1="8" y1="${zeroY}" x2="${W - 8}" y2="${zeroY}" stroke="#e2e8f0" stroke-width="1" />
+          ${bars}
+        </svg>
+      `;
     }
 
     // =========================================================================
@@ -1044,16 +1179,28 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
               </span>
             </div>
             <p class="text-[10px] text-slate-500 mt-1">
-              Thu đã nhận (${formatVND(ms.receivedIncome)}) − Chi cố định (${formatVND(ms.paid)}) − Biến động tiền ròng (${ms.net >= 0 ? '+' : '−'}${formatVND(Math.abs(ms.net))})
+              Thu nhận (${formatVND(ms.receivedIncome)})${ms.depositIn > 0 ? ` + Tất toán sổ (${formatVND(ms.depositIn)})` : ''} − Chi cố định (${formatVND(ms.paid)})${ms.depositOut > 0 ? ` − Mở sổ (${formatVND(ms.depositOut)})` : ''} − Biến động (${ms.net >= 0 ? '+' : '−'}${formatVND(Math.abs(ms.net))})
             </p>
           </div>` : ''}
 
           <div class="flex items-center justify-between gap-2 pt-0.5">
-            <p class="text-[10px] text-slate-400 flex-1">Tính theo (Tiền đang có − Nợ Credit) để không sót giao dịch quẹt thẻ.</p>
+            <p class="text-[10px] text-slate-400 flex-1">Tính theo (Tiền đang có − Nợ Credit), đã loại trừ mở/tất toán sổ tiết kiệm.</p>
             <button onclick="openReconcileModal()" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold active:scale-95 transition">
               ⚖️ Chốt số dư
             </button>
           </div>
+        </section>
+
+        <!-- Biểu đồ xu hướng 6 tháng -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-800">📈 Xu hướng 6 tháng</h2>
+            <div class="flex bg-slate-100 p-0.5 rounded-xl text-[11px] font-semibold">
+              <button onclick="setDashboardChartMode('other')" class="px-2.5 py-1 rounded-lg transition ${dashboardChartMode === 'other' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">Chi khác</button>
+              <button onclick="setDashboardChartMode('net')" class="px-2.5 py-1 rounded-lg transition ${dashboardChartMode === 'net' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">Tiền ròng</button>
+            </div>
+          </div>
+          ${renderTrendChart(kpi.curMonth)}
         </section>
 
         <!-- 6 KPI Cards Grid -->
@@ -1153,14 +1300,20 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       };
 
       return `
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <div>
             <p class="text-xs text-slate-500">Tổng tiền đang có</p>
             <p class="text-xl font-extrabold text-slate-900">${formatVND(totalCash)}</p>
           </div>
-          <button onclick="openAccountModal()" class="bg-blue-700 hover:bg-blue-800 active:scale-95 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5">
-            <span>+ Thêm tài khoản</span>
-          </button>
+          <div class="flex items-center gap-1.5">
+            ${state.accounts.length >= 2 ? `
+            <button onclick="openTransferModal()" class="bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-semibold px-3 py-2.5 rounded-xl shadow-sm transition">
+              ⇄ Chuyển tiền
+            </button>` : ''}
+            <button onclick="openAccountModal()" class="bg-blue-700 hover:bg-blue-800 active:scale-95 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-sm transition">
+              + Thêm
+            </button>
+          </div>
         </div>
 
         <!-- Cash & Bank Accounts -->
@@ -1312,7 +1465,10 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
                       </div>
                       <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(loan.lender || 'Không rõ bên cho vay')} • ${loan.calcMode === 'manual' ? 'Trả cố định hàng tháng' : `Lãi ${loan.interestRate}%/${loan.rateUnit === 'month' ? 'tháng' : 'năm'}`}</p>
                     </div>
-                    <button onclick="confirmDeleteLoan('${loan.id}')" class="text-xs font-semibold text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">Xóa</button>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button onclick="openEditLoanModal('${loan.id}')" class="text-xs font-semibold text-blue-600 hover:bg-blue-50 px-2 py-1 rounded-lg">Sửa</button>
+                      <button onclick="confirmDeleteLoan('${loan.id}')" class="text-xs font-semibold text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">Xóa</button>
+                    </div>
                   </div>
 
                   <!-- Progress bar -->
@@ -1871,6 +2027,84 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       showToast('Đã xóa tài khoản');
     }
 
+    // --- Transfer / Pay Credit Card Modal ---
+    function openTransferModal() {
+      const cashAccs = state.accounts.filter(a => a.type !== 'Credit');
+      if (!cashAccs.length || state.accounts.length < 2) {
+        showToast('Cần ít nhất 1 tài khoản tiền mặt/ngân hàng và 1 tài khoản đích.');
+        return;
+      }
+      const fromOptions = buildAccountOptions(false);
+      const toOptions = buildAccountOptions(true);
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+      openModal('Chuyển tiền / Trả thẻ Credit', `
+        <form onsubmit="saveTransfer(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Từ tài khoản</label>
+            <select id="tf-from" class="${inp}">
+              ${fromOptions}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Đến tài khoản (hoặc Thẻ Credit)</label>
+            <select id="tf-to" class="${inp}">
+              ${toOptions}
+            </select>
+            <p class="text-[11px] text-slate-400 mt-1">Nếu chọn đích là <b>Thẻ Credit</b>, số tiền sẽ tự động trừ vào dư nợ thẻ.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền chuyển (VND)</label>
+            <input id="tf-amount" type="number" required min="1" step="any" placeholder="5000000" class="${inp}" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-sm transition">Xác nhận chuyển</button>
+        </form>
+      `);
+      // Tự chọn mặc định tài khoản đích khác tài khoản nguồn
+      const fromEl = document.getElementById('tf-from');
+      const toEl = document.getElementById('tf-to');
+      if (fromEl && toEl && fromEl.value === toEl.value && toEl.options.length > 1) {
+        toEl.selectedIndex = 1;
+      }
+    }
+
+    function saveTransfer(e) {
+      e.preventDefault();
+      const fromId = document.getElementById('tf-from').value;
+      const toId = document.getElementById('tf-to').value;
+      const amount = Number(document.getElementById('tf-amount').value) || 0;
+
+      if (fromId === toId) {
+        showToast('Tài khoản nguồn và đích không được trùng nhau.');
+        return;
+      }
+      if (amount <= 0) {
+        showToast('Vui lòng nhập số tiền hợp lệ.');
+        return;
+      }
+
+      const fromAcc = state.accounts.find(a => a.id === fromId);
+      const toAcc = state.accounts.find(a => a.id === toId);
+      if (!fromAcc || !toAcc) return;
+
+      const updatedAt = getNowDisplayStr();
+      fromAcc.balance = (Number(fromAcc.balance) || 0) - amount;
+      fromAcc.updatedAt = updatedAt;
+
+      if (toAcc.type === 'Credit') {
+        toAcc.used = Math.max(0, (Number(toAcc.used) || 0) - amount);
+      } else {
+        toAcc.balance = (Number(toAcc.balance) || 0) + amount;
+      }
+      toAcc.updatedAt = updatedAt;
+
+      recordAssetSnapshot();
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(toAcc.type === 'Credit' ? `Đã trả ${formatVND(amount)} cho ${toAcc.name}` : `Đã chuyển ${formatVND(amount)} sang ${toAcc.name}`);
+    }
+
     // --- Loan Modal (Auto-generate monthly installments) ---
     function openLoanModal() {
       const today = getTodayStr();
@@ -2024,6 +2258,43 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       showToast('Đã xóa khoản vay và lịch trả liên quan');
     }
 
+    function openEditLoanModal(id) {
+      const loan = state.loans.find(l => l.id === id);
+      if (!loan) return;
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+      openModal('Sửa thông tin khoản vay', `
+        <form onsubmit="saveLoanEdit(event, '${loan.id}')" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên khoản vay</label>
+            <input id="edit-loan-name" type="text" required value="${escapeHtml(loan.name)}" class="${inp}" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Bên cho vay</label>
+            <input id="edit-loan-lender" type="text" value="${escapeHtml(loan.lender || '')}" class="${inp}" />
+          </div>
+          <p class="text-[11px] text-slate-400">Để thay đổi số tiền của từng kỳ cụ thể, bạn có thể sửa trực tiếp trong tab Lịch trả.</p>
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Lưu thay đổi</button>
+        </form>
+      `);
+    }
+
+    function saveLoanEdit(e, id) {
+      e.preventDefault();
+      const loan = state.loans.find(l => l.id === id);
+      if (!loan) return;
+      const name = document.getElementById('edit-loan-name').value.trim();
+      const lender = document.getElementById('edit-loan-lender').value.trim();
+      loan.name = name;
+      loan.lender = lender;
+      state.installments.forEach(i => {
+        if (i.kind === 'loan' && i.sourceId === loan.id) i.name = name;
+      });
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã cập nhật thông tin khoản vay');
+    }
+
     // --- Edit Single Installment Amount ---
     function openEditInstallmentModal(id) {
       const inst = state.installments.find(i => i.id === id);
@@ -2048,12 +2319,19 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       e.preventDefault();
       const inst = state.installments.find(i => i.id === id);
       if (!inst) return;
+      const oldAmount = Number(inst.amount) || 0;
+      const newAmount = Number(document.getElementById('inst-amount').value) || 0;
       inst.dueDate = document.getElementById('inst-date').value;
-      inst.amount = Number(document.getElementById('inst-amount').value) || 0;
+      inst.amount = newAmount;
+
+      let adjusted = false;
+      if (inst.paid && inst.accountId && newAmount !== oldAmount) {
+        adjusted = applyAccountDelta(inst.accountId, newAmount - oldAmount, 'out');
+      }
       saveState();
       closeModal();
       renderApp();
-      showToast('Đã cập nhật số tiền kỳ trả');
+      showToast(adjusted ? 'Đã cập nhật kỳ trả & điều chỉnh số dư ví' : 'Đã cập nhật số tiền kỳ trả');
     }
 
     // =========================================================================
@@ -2089,17 +2367,40 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       const list = kind === 'sub' ? state.subscriptions : state.savings;
       const item = list.find(x => x.id === id);
       if (!item) return;
+
+      if (kind === 'saving' && item.kind === 'deposit' && !item.settled && item.accountId) {
+        const linkedAcc = state.accounts.find(a => a.id === item.accountId);
+        if (linkedAcc) {
+          openModal('Xóa sổ tiết kiệm', `
+            <p class="text-sm text-slate-600">Sổ <b>${escapeHtml(item.name)}</b> trước đó đã trừ <b>${formatVND(item.principal)}</b> từ <b>${escapeHtml(linkedAcc.name)}</b>. Bạn có muốn hoàn lại tiền gốc vào tài khoản khi xóa không?</p>
+            <div class="space-y-2 pt-2">
+              <button onclick="deleteSource('saving', '${id}', true)" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm">Xóa sổ & hoàn tiền gốc về ví</button>
+              <button onclick="deleteSource('saving', '${id}', false)" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">Chỉ xóa sổ (giữ nguyên số dư)</button>
+              <button onclick="closeModal()" class="w-full py-2 rounded-xl text-slate-500 font-medium text-xs">Hủy</button>
+            </div>
+          `);
+          return;
+        }
+      }
+
       const what = kind === 'sub' ? 'subscription' : 'khoản tiết kiệm';
       openModal(`Xóa ${what}`, `
         <p class="text-sm text-slate-600">Xóa ${what} <b>${escapeHtml(item.name)}</b> sẽ xóa luôn toàn bộ các kỳ liên quan trong Lịch trả. Bạn có chắc không?</p>
         <div class="grid grid-cols-2 gap-2.5 pt-2">
           <button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Hủy</button>
-          <button onclick="deleteSource('${kind}', '${id}')" class="py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">Xóa</button>
+          <button onclick="deleteSource('${kind}', '${id}', false)" class="py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">Xóa</button>
         </div>
       `);
     }
 
-    function deleteSource(kind, id) {
+    function deleteSource(kind, id, refund = false) {
+      let refunded = false;
+      if (kind === 'saving' && refund) {
+        const sv = state.savings.find(x => x.id === id);
+        if (sv && sv.kind === 'deposit' && !sv.settled && sv.accountId) {
+          refunded = applyAccountDelta(sv.accountId, sv.principal, 'in');
+        }
+      }
       if (kind === 'sub') state.subscriptions = state.subscriptions.filter(x => x.id !== id);
       else state.savings = state.savings.filter(x => x.id !== id);
       state.installments = state.installments.filter(i => !(i.kind === kind && i.sourceId === id));
@@ -2107,7 +2408,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       saveState();
       closeModal();
       renderApp();
-      showToast('Đã xóa và gỡ các kỳ liên quan khỏi Lịch trả');
+      showToast(refunded ? 'Đã xóa sổ & hoàn tiền gốc về tài khoản' : 'Đã xóa và gỡ các kỳ liên quan khỏi Lịch trả');
     }
 
     // =========================================================================
@@ -2241,7 +2542,14 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
             <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền mỗi tháng (VND)</label>
             <input id="sub-amount" type="number" required min="0" step="any" value="${sub ? sub.amount : ''}" placeholder="300000" class="${inp}" />
           </div>
-          ${sub ? `<p class="text-[11px] text-slate-400">Đổi số tiền sẽ áp dụng cho các kỳ chưa trả.</p>` : `
+${sub ? `
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Áp dụng giá mới từ ngày</label>
+            <input id="sub-effective" type="date" required value="${getTodayStr()}" class="${inp}" />
+            <p class="text-[11px] text-slate-400 mt-1">Chỉ cập nhật số tiền cho các kỳ chưa trả từ ngày này trở đi (kỳ cũ hơn vẫn giữ nguyên giá cũ).</p>
+          </div>` 
+          : `
+
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày trừ tiền kỳ tới</label>
@@ -2267,16 +2575,17 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       if (editId) {
         const sub = state.subscriptions.find(s => s.id === editId);
         if (!sub) return;
+        const effectiveDate = document.getElementById('sub-effective')?.value || getTodayStr();
         sub.name = name;
         sub.note = note;
         sub.amount = amount;
         state.installments.forEach(i => {
           if (i.kind === 'sub' && i.sourceId === sub.id) {
             i.name = name;
-            if (!i.paid) i.amount = amount;
+            if (!i.paid && i.dueDate >= effectiveDate) i.amount = amount;
           }
         });
-        showToast('Đã cập nhật subscription');
+        showToast(`Đã cập nhật subscription (áp dụng từ ${formatDateVN(effectiveDate)})`);
       } else {
         const startDate = document.getElementById('sub-start').value;
         const term = parseInt(document.getElementById('sub-term').value, 10);
@@ -2400,7 +2709,10 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
                   </div>
                   <p class="text-xs text-slate-400 mt-0.5">Sổ kỳ hạn ${sv.termValue} ${unitLabel} • ${rateLabel}</p>
                 </div>
-                <button onclick="confirmDeleteSource('saving', '${sv.id}')" class="text-xs font-semibold text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">Xóa</button>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${sv.settled ? '' : `<button onclick="openEditSavingModal('${sv.id}')" class="text-xs font-semibold text-blue-600 hover:bg-blue-50 px-2 py-1 rounded-lg">Sửa</button>`}
+                  <button onclick="confirmDeleteSource('saving', '${sv.id}')" class="text-xs font-semibold text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">Xóa</button>
+                </div>
               </div>
 
               <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2.5 text-center">
@@ -2452,7 +2764,10 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
                 </div>
                 <p class="text-xs text-slate-400 mt-0.5">${formatVND(items[0] ? items[0].amount : 0)}/${isYearly ? 'năm' : 'tháng'} • ${items.length} ${isYearly ? 'năm' : 'tháng'} • Mục tiêu ${formatVND(total)}</p>
               </div>
-              <button onclick="confirmDeleteSource('saving', '${sv.id}')" class="text-xs font-semibold text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">Xóa</button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openEditSavingModal('${sv.id}')" class="text-xs font-semibold text-blue-600 hover:bg-blue-50 px-2 py-1 rounded-lg">Sửa</button>
+                <button onclick="confirmDeleteSource('saving', '${sv.id}')" class="text-xs font-semibold text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">Xóa</button>
+              </div>
             </div>
 
             <div>
@@ -2699,7 +3014,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           settled: false,
           settledDate: '',
           settledAmount: 0,
-          accountId
+          accountId,
+          settledAccountId: ''
         };
         state.savings.push(sv);
         const deducted = accountId && applyAccountDelta(accountId, calc.principal, 'out');
@@ -2735,7 +3051,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         settled: false,
         settledDate: '',
         settledAmount: 0,
-        accountId: ''
+        accountId: '',
+        settledAccountId: ''
       };
       state.savings.push(sv);
       state.installments.push(...generateSavingInstallments(sv));
@@ -2783,6 +3100,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       sv.settled = true;
       sv.settledDate = getTodayStr();
       sv.settledAmount = settledAmount;
+      sv.settledAccountId = accountId;
       const credited = accountId && applyAccountDelta(accountId, settledAmount, 'in');
       saveState();
       closeModal();
@@ -2790,11 +3108,85 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       showToast(credited ? 'Đã tất toán sổ & cộng tiền vào tài khoản' : 'Đã đánh dấu tất toán sổ');
     }
 
+    function openEditSavingModal(id) {
+      const sv = state.savings.find(s => s.id === id);
+      if (!sv) return;
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+      if (sv.kind === 'deposit') {
+        openModal('Sửa sổ tiết kiệm', `
+          <form onsubmit="saveSavingEdit(event, '${sv.id}')" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tên sổ tiết kiệm</label>
+              <input id="esv-name" type="text" required value="${escapeHtml(sv.name)}" class="${inp}" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Đơn vị lãi suất</label>
+                <select id="esv-rate-unit" class="${inp} bg-white">
+                  <option value="year" ${sv.rateUnit !== 'month' ? 'selected' : ''}>%/năm</option>
+                  <option value="month" ${sv.rateUnit === 'month' ? 'selected' : ''}>%/tháng</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Lãi suất</label>
+                <input id="esv-rate" type="number" min="0" step="any" value="${sv.interestRate}" class="${inp}" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kiểu tính lãi</label>
+              <select id="esv-calc-method" class="${inp} bg-white">
+                <option value="simple" ${sv.calcMethod !== 'compound' ? 'selected' : ''}>Lãi đơn (nhận lãi cuối kỳ)</option>
+                <option value="compound" ${sv.calcMethod === 'compound' ? 'selected' : ''}>Lãi kép (tái tục nhập gốc)</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Lưu thay đổi</button>
+          </form>
+        `);
+        return;
+      }
+
+      openModal('Sửa tên khoản tiết kiệm', `
+        <form onsubmit="saveSavingEdit(event, '${sv.id}')" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên khoản tiết kiệm</label>
+            <input id="esv-name" type="text" required value="${escapeHtml(sv.name)}" class="${inp}" />
+          </div>
+          <p class="text-[11px] text-slate-400">Để thay đổi số tiền của từng kỳ cụ thể, bạn có thể sửa trực tiếp trong tab Lịch trả.</p>
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Lưu thay đổi</button>
+        </form>
+      `);
+    }
+
+    function saveSavingEdit(e, id) {
+      e.preventDefault();
+      const sv = state.savings.find(s => s.id === id);
+      if (!sv) return;
+      const name = document.getElementById('esv-name').value.trim();
+      sv.name = name;
+
+      if (sv.kind === 'deposit') {
+        sv.rateUnit = document.getElementById('esv-rate-unit').value;
+        sv.interestRate = Number(document.getElementById('esv-rate').value) || 0;
+        sv.calcMethod = document.getElementById('esv-calc-method').value;
+        const calc = calculateTermDeposit(sv.principal, sv.interestRate, sv.rateUnit, sv.termValue, sv.termUnit, sv.calcMethod);
+        sv.targetAmount = calc.total;
+      } else {
+        state.installments.forEach(i => {
+          if (i.kind === 'saving' && i.sourceId === sv.id) i.name = name;
+        });
+      }
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã cập nhật khoản tiết kiệm');
+    }
+
     // --- Income Modal ---
     function openIncomeModal(editId = null) {
       const inc = editId ? state.incomes.find(i => i.id === editId) : null;
-      const isNew = !inc;
-      const accOptions = isNew ? buildAccountOptions(false) : '';
+      const showAccPicker = !inc || !inc.received;
+      const accOptions = showAccPicker ? buildAccountOptions(false) : '';
 
       openModal(inc ? 'Sửa thu nhập' : 'Thêm thu nhập', `
         <form onsubmit="saveIncome(event, '${editId || ''}')" class="space-y-3.5">
@@ -2814,14 +3206,14 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
             <input id="inc-received" type="checkbox" onchange="toggleIncomeAccountPicker()" ${inc ? (inc.received ? 'checked' : '') : 'checked'} class="w-5 h-5 rounded text-blue-600" />
             <span class="text-sm font-medium text-slate-700">Đã nhận tiền về tài khoản</span>
           </label>
-          ${isNew ? `
-          <div id="inc-account-wrap">
+          ${showAccPicker ? `
+          <div id="inc-account-wrap" class="${inc && !inc.received ? 'hidden' : ''}">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Cộng vào tài khoản</label>
             <select id="inc-account-id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
               ${accOptions}
               <option value="">Không cập nhật số dư tài khoản</option>
             </select>
-          </div>` : ''}
+          </div>` : (inc.accountId ? `<p class="text-[11px] text-slate-400">Đang liên kết với <b>${escapeHtml(getAccountName(inc.accountId))}</b> — đổi số tiền hoặc bỏ tick sẽ tự điều chỉnh số dư ví.</p>` : '')}
           <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Lưu thu nhập</button>
         </form>
       `);
@@ -2842,8 +3234,28 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
 
       if (editId) {
         const idx = state.incomes.findIndex(i => i.id === editId);
-        if (idx !== -1) state.incomes[idx] = { ...state.incomes[idx], source, date, amount, received };
-        showToast('Đã cập nhật thu nhập');
+        if (idx !== -1) {
+          const old = state.incomes[idx];
+          const oldAmt = Number(old.amount) || 0;
+          let accountId = old.accountId || '';
+          let adjusted = false;
+
+          if (old.received && accountId) {
+            if (received) {
+              if (amount !== oldAmt) adjusted = applyAccountDelta(accountId, amount - oldAmt, 'in');
+            } else {
+              adjusted = applyAccountDelta(accountId, oldAmt, 'out');
+              accountId = '';
+            }
+          } else if (!old.received && received) {
+            const accSelect = document.getElementById('inc-account-id');
+            accountId = accSelect ? accSelect.value : '';
+            if (accountId) adjusted = applyAccountDelta(accountId, amount, 'in');
+          }
+
+          state.incomes[idx] = { ...old, source, date, amount, received, accountId };
+          showToast(adjusted ? 'Đã cập nhật thu nhập & điều chỉnh số dư ví' : 'Đã cập nhật thu nhập');
+        }
       } else {
         const accSelect = document.getElementById('inc-account-id');
         const accountId = received && accSelect ? accSelect.value : '';
@@ -2944,8 +3356,13 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       if (!f) return;
       f.active = !f.active;
       if (f.active) {
+        // Bỏ qua các tháng đã tạm dừng: chỉ sinh từ tháng hiện tại trở đi
+        const prevMonth = addMonths(`${getCurrentMonthKey()}-01`, -1).slice(0, 7);
+        if (!f.lastGenMonth || f.lastGenMonth < prevMonth) {
+          f.lastGenMonth = prevMonth;
+        }
         ensureFixedIncomes();
-        showToast('Đã tiếp tục tự động tạo lương cứng');
+        showToast('Đã tiếp tục lương cứng (từ tháng này)');
       } else {
         showToast('Đã tạm dừng lương cứng');
       }
@@ -3099,3 +3516,4 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
   </script>
 </body>
 </html>
+Updating website layout and structure
