@@ -66,24 +66,32 @@
 
     <!-- Bottom Navigation Bar -->
     <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 z-30 safe-bottom shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
-      <div class="grid grid-cols-5 h-16">
-        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 transition">
+      <div class="grid grid-cols-7 h-16">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
           <span>Tổng quan</span>
         </button>
-        <button onclick="switchTab('accounts')" data-tab="accounts" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 transition">
+        <button onclick="switchTab('accounts')" data-tab="accounts" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
           <span>Tài khoản</span>
         </button>
-        <button onclick="switchTab('loans')" data-tab="loans" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 transition">
+        <button onclick="switchTab('loans')" data-tab="loans" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span>Khoản vay</span>
+          <span>Vay</span>
         </button>
-        <button onclick="switchTab('schedule')" data-tab="schedule" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 transition">
+        <button onclick="switchTab('subs')" data-tab="subs" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          <span>Đăng ký</span>
+        </button>
+        <button onclick="switchTab('savings')" data-tab="savings" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+          <span>Tiết kiệm</span>
+        </button>
+        <button onclick="switchTab('schedule')" data-tab="schedule" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
           <span>Lịch trả</span>
         </button>
-        <button onclick="switchTab('income')" data-tab="income" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 transition">
+        <button onclick="switchTab('income')" data-tab="income" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
           <span>Lương</span>
         </button>
@@ -122,12 +130,15 @@
       accounts: [],
       loans: [],
       installments: [],
-      incomes: []
+      incomes: [],
+      subscriptions: [],
+      savings: []
     };
 
     let currentTab = 'dashboard';
     let scheduleFilterStatus = 'all'; // 'all' | 'unpaid' | 'paid'
-    let scheduleFilterLoanId = 'all';
+    let scheduleFilterLoanId = 'all'; // id của khoản vay / subscription / tiết kiệm đang lọc
+    let scheduleFilterKind = 'all';   // 'all' | 'loan' | 'sub' | 'saving'
 
     // Helper: Format VND currency
     function formatVND(amount) {
@@ -198,14 +209,209 @@
       toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
     }
 
-    // Save to localStorage
+    // =========================================================================
+    // STORAGE: SQLite (app Android) / localStorage (chạy trên trình duyệt)
+    // =========================================================================
+    const DB_NAME = 'taichinh';
+
+    // [tên thuộc tính JS, tên cột SQL, kiểu]
+    const TABLE_SPECS = {
+      accounts: [['name', 'name', 'TEXT'], ['type', 'type', 'TEXT'], ['balance', 'balance', 'REAL'], ['limit', 'credit_limit', 'REAL'], ['used', 'used', 'REAL'], ['updatedAt', 'updated_at', 'TEXT']],
+      loans: [['name', 'name', 'TEXT'], ['lender', 'lender', 'TEXT'], ['principal', 'principal', 'REAL'], ['interestRate', 'interest_rate', 'REAL'], ['rateUnit', 'rate_unit', 'TEXT'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['calcMode', 'calc_mode', 'TEXT'], ['monthlyPayment', 'monthly_payment', 'REAL']],
+      installments: [['kind', 'kind', 'TEXT'], ['sourceId', 'source_id', 'TEXT'], ['name', 'name', 'TEXT'], ['periodNumber', 'period_number', 'INT'], ['totalPeriods', 'total_periods', 'INT'], ['dueDate', 'due_date', 'TEXT'], ['amount', 'amount', 'REAL'], ['paid', 'paid', 'BOOL']],
+      incomes: [['date', 'date', 'TEXT'], ['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['received', 'received', 'BOOL']],
+      subscriptions: [['name', 'name', 'TEXT'], ['note', 'note', 'TEXT'], ['amount', 'amount', 'REAL'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['active', 'active', 'BOOL']],
+      savings: [['name', 'name', 'TEXT'], ['mode', 'mode', 'TEXT'], ['monthlyAmount', 'monthly_amount', 'REAL'], ['targetAmount', 'target_amount', 'REAL'], ['termMonths', 'term_months', 'INT'], ['startDate', 'start_date', 'TEXT']]
+    };
+
+    function sqlType(t) { return t === 'TEXT' ? 'TEXT' : (t === 'REAL' ? 'REAL' : 'INTEGER'); }
+
+    function buildSchemaSql() {
+      const parts = ['CREATE TABLE IF NOT EXISTS "meta" ("key" TEXT PRIMARY KEY NOT NULL, "value" TEXT);'];
+      for (const [table, cols] of Object.entries(TABLE_SPECS)) {
+        const defs = cols.map(([, col, t]) => `"${col}" ${sqlType(t)}`).join(', ');
+        parts.push(`CREATE TABLE IF NOT EXISTS "${table}" ("id" TEXT PRIMARY KEY NOT NULL, "pos" INTEGER NOT NULL DEFAULT 0, ${defs});`);
+      }
+      return parts.join('\n');
+    }
+
+    function rowToObj(table, row) {
+      const obj = { id: row.id };
+      for (const [prop, col, t] of TABLE_SPECS[table]) {
+        const v = row[col];
+        if (t === 'BOOL') obj[prop] = !!v;
+        else if (v === null || v === undefined) obj[prop] = (t === 'TEXT') ? '' : null;
+        else obj[prop] = v;
+      }
+      return obj;
+    }
+
+    function objToValues(table, obj) {
+      return TABLE_SPECS[table].map(([prop, , t]) => {
+        const v = obj[prop];
+        if (t === 'BOOL') return v ? 1 : 0;
+        if (v === undefined || v === null) return null;
+        if (t === 'TEXT') return String(v);
+        const n = Number(v);
+        return Number.isFinite(n) ? n : null;
+      });
+    }
+
+    function readLocalStorageState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.loans)) return parsed;
+        }
+      } catch (e) {
+        console.error('Lỗi đọc localStorage:', e);
+      }
+      return null;
+    }
+
+    // Chuẩn hóa dữ liệu (dữ liệu cũ, file JSON cũ, thiếu trường...)
+    function normalizeState(s) {
+      s = s || {};
+      const arr = v => Array.isArray(v) ? v : [];
+      const out = {
+        accounts: arr(s.accounts),
+        loans: arr(s.loans),
+        installments: arr(s.installments),
+        incomes: arr(s.incomes),
+        subscriptions: arr(s.subscriptions),
+        savings: arr(s.savings)
+      };
+      out.loans.forEach(l => { if (!l.rateUnit) l.rateUnit = 'year'; });
+      out.subscriptions.forEach(sub => { sub.active = sub.active !== false; sub.termMonths = Number(sub.termMonths) || 0; sub.note = sub.note || ''; });
+      out.installments = out.installments.map(i => {
+        const x = { ...i };
+        if (!x.kind) {
+          x.kind = 'loan';
+          x.sourceId = x.sourceId || x.loanId;
+          x.name = x.name || x.loanName || '';
+        }
+        delete x.loanId;
+        delete x.loanName;
+        if (x.totalPeriods === undefined) x.totalPeriods = null;
+        return x;
+      });
+      return out;
+    }
+
+    const Store = {
+      backend: 'local', // 'sqlite' | 'local'
+      plugin: null,
+      initError: null,
+
+      async init() {
+        const cap = window.Capacitor;
+        if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return;
+        try {
+          const p = cap.registerPlugin('CapacitorSQLite');
+          try {
+            await p.createConnection({ database: DB_NAME, version: 1, encrypted: false, mode: 'no-encryption', readonly: false });
+          } catch (e) { /* kết nối có thể đã tồn tại */ }
+          await p.open({ database: DB_NAME, readonly: false });
+          await p.execute({ database: DB_NAME, statements: buildSchemaSql(), transaction: true });
+          this.plugin = p;
+          this.backend = 'sqlite';
+        } catch (e) {
+          console.error('Không mở được SQLite:', e);
+          this.initError = e;
+          this.plugin = null;
+          this.backend = 'local';
+        }
+      },
+
+      async readAll() {
+        const out = {};
+        for (const table of Object.keys(TABLE_SPECS)) {
+          const res = await this.plugin.query({ database: DB_NAME, statement: `SELECT * FROM "${table}" ORDER BY "pos"`, values: [] });
+          out[table] = (res.values || []).filter(r => !r.ios_columns).map(r => rowToObj(table, r));
+        }
+        return out;
+      },
+
+      // Ghi toàn bộ dữ liệu trong 1 transaction (an toàn: lỗi thì không mất dữ liệu cũ)
+      async writeAll(data) {
+        const set = [];
+        for (const table of Object.keys(TABLE_SPECS)) {
+          const cols = TABLE_SPECS[table];
+          set.push({ statement: `DELETE FROM "${table}" WHERE "id" <> ?`, values: ['__none__'] });
+          const names = ['id', 'pos', ...cols.map(c => c[1])].map(c => `"${c}"`).join(', ');
+          const marks = new Array(cols.length + 2).fill('?').join(', ');
+          const stmt = `INSERT OR REPLACE INTO "${table}" (${names}) VALUES (${marks})`;
+          (data[table] || []).forEach((obj, idx) => {
+            set.push({ statement: stmt, values: [String(obj.id), idx, ...objToValues(table, obj)] });
+          });
+        }
+        await this.plugin.executeSet({ database: DB_NAME, set, transaction: true, readonly: false, returnMode: 'no' });
+      },
+
+      async getMeta(key) {
+        const r = await this.plugin.query({ database: DB_NAME, statement: 'SELECT "value" FROM "meta" WHERE "key" = ?', values: [key] });
+        const rows = (r.values || []).filter(x => !x.ios_columns);
+        return rows.length ? rows[0].value : null;
+      },
+
+      async setMeta(key, value) {
+        await this.plugin.run({ database: DB_NAME, statement: 'INSERT OR REPLACE INTO "meta" ("key", "value") VALUES (?, ?)', values: [key, value], transaction: true, readonly: false, returnMode: 'no' });
+      },
+
+      async load() {
+        if (this.backend === 'sqlite') {
+          try {
+            if (await this.getMeta('initialized')) {
+              return normalizeState(await this.readAll());
+            }
+            // Lần đầu dùng SQLite: chuyển dữ liệu cũ từ localStorage (nếu có), không thì dùng dữ liệu mẫu
+            const initial = normalizeState(readLocalStorageState() || buildSampleData());
+            await this.writeAll(initial);
+            await this.setMeta('initialized', '1');
+            return initial;
+          } catch (e) {
+            console.error('Lỗi đọc SQLite:', e);
+            this.initError = e;
+            this.backend = 'local';
+            this.plugin = null;
+          }
+        }
+        return normalizeState(readLocalStorageState() || buildSampleData());
+      }
+    };
+
+    let saveTimer = null;
+    let writeChain = Promise.resolve();
+
+    function flushState() {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      if (Store.backend !== 'sqlite') return writeChain;
+      const snapshot = JSON.parse(JSON.stringify(state));
+      writeChain = writeChain
+        .then(() => Store.writeAll(snapshot))
+        .catch(err => { console.error('Lỗi ghi SQLite:', err); showToast('Không thể lưu dữ liệu vào SQLite.'); });
+      return writeChain;
+    }
+
+    // Lưu dữ liệu (SQLite trên Android, localStorage trên trình duyệt)
     function saveState() {
+      if (Store.backend === 'sqlite') {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(flushState, 100);
+        return;
+      }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
         showToast('Không thể lưu dữ liệu vào bộ nhớ trình duyệt.');
       }
     }
+
+    // Ghi ngay khi app bị ẩn / chuyển nền để không mất thay đổi
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushState(); });
+    window.addEventListener('pagehide', flushState);
 
     // Calculate monthly payment
     function calculateMonthlyPayment(principal, annualRate, termMonths, mode, manualAmount) {
@@ -234,8 +440,9 @@
         const dueDate = addMonths(loan.startDate, i - 1);
         items.push({
           id: uid('inst'),
-          loanId: loan.id,
-          loanName: loan.name,
+          kind: 'loan',
+          sourceId: loan.id,
+          name: loan.name,
           periodNumber: i,
           totalPeriods: loan.termMonths,
           dueDate: dueDate,
@@ -301,25 +508,16 @@
         { id: 'inc_2', date: `${thisMonthStr}-25`, source: 'Freelance', amount: 4500000, received: false }
       ];
 
-      return { accounts, loans: [loan1, loan2], installments, incomes };
-    }
+      const subscriptions = [
+        { id: 'sub_1', name: 'Gym', note: 'Thể thao', amount: 300000, startDate: `${thisMonthStr}-12`, termMonths: 0, active: true },
+        { id: 'sub_2', name: 'Netflix', note: 'Giải trí', amount: 260000, startDate: `${thisMonthStr}-20`, termMonths: 0, active: true }
+      ];
+      subscriptions.forEach(s => installments.push(...generateSubInstallments(s, new Set())));
 
-    // Load state on boot
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.loans)) {
-            state = parsed;
-            return;
-          }
-        }
-      } catch (e) {
-        console.error('Lỗi đọc localStorage:', e);
-      }
-      state = buildSampleData();
-      saveState();
+      const saving1 = { id: 'sv_1', name: 'Quỹ khẩn cấp', mode: 'monthly', monthlyAmount: 2000000, targetAmount: 24000000, termMonths: 12, startDate: `${thisMonthStr}-28` };
+      installments.push(...generateSavingInstallments(saving1));
+
+      return { accounts, loans: [loan1, loan2], installments, incomes, subscriptions, savings: [saving1] };
     }
 
     // =========================================================================
@@ -327,6 +525,7 @@
     // =========================================================================
     function computeKPIs() {
       const curMonth = getCurrentMonthKey();
+      const sumAmt = list => list.reduce((s, i) => s + (Number(i.amount) || 0), 0);
 
       // 1. Tổng tiền đang có (exclude Credit)
       const totalCash = state.accounts
@@ -338,23 +537,21 @@
         .filter(a => a.type === 'Credit')
         .reduce((sum, a) => sum + (Number(a.used) || 0), 0);
 
-      // 3. Kỳ vay chưa trả tháng này (đến hạn trong tháng này hoặc quá hạn)
+      // 3. Các khoản chưa trả/đóng (vay + subscription + tiết kiệm) đến hạn trong tháng này hoặc quá hạn
       const unpaidDueThisMonthList = state.installments
         .filter(inst => !inst.paid && inst.dueDate.slice(0, 7) <= curMonth)
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      const unpaidDueThisMonth = sumAmt(unpaidDueThisMonthList);
 
-      const unpaidDueThisMonth = unpaidDueThisMonthList
-        .reduce((sum, inst) => sum + (Number(inst.amount) || 0), 0);
+      // Tổng các khoản trong đúng tháng hiện tại (cả đã trả & chưa trả), tách theo loại
+      const monthItems = state.installments.filter(inst => inst.dueDate.slice(0, 7) === curMonth);
+      const loanThisMonth = sumAmt(monthItems.filter(i => i.kind === 'loan'));
+      const subThisMonth = sumAmt(monthItems.filter(i => i.kind === 'sub'));
+      const savingThisMonth = sumAmt(monthItems.filter(i => i.kind === 'saving'));
+      const totalOutThisMonth = loanThisMonth + subThisMonth + savingThisMonth;
 
-      // Tổng phải trả vay tháng này (cả đã trả & chưa trả trong đúng tháng hiện tại)
-      const totalLoanThisMonth = state.installments
-        .filter(inst => inst.dueDate.slice(0, 7) === curMonth)
-        .reduce((sum, inst) => sum + (Number(inst.amount) || 0), 0);
-
-      // 4. Tổng còn nợ vay dài hạn (gốc + lãi chưa trả của tất cả khoản vay)
-      const totalLongTermDebt = state.installments
-        .filter(inst => !inst.paid)
-        .reduce((sum, inst) => sum + (Number(inst.amount) || 0), 0);
+      // 4. Tổng còn nợ vay dài hạn (chỉ tính khoản vay)
+      const totalLongTermDebt = sumAmt(state.installments.filter(inst => inst.kind === 'loan' && !inst.paid));
 
       // 5. Tiền Net khả dụng tháng này
       const netAvailableThisMonth = totalCash - totalCreditDebt - unpaidDueThisMonth;
@@ -367,7 +564,13 @@
       const totalIncomeThisMonth = monthIncomes.reduce((s, i) => s + (Number(i.amount) || 0), 0);
       const receivedIncomeThisMonth = monthIncomes.filter(i => i.received).reduce((s, i) => s + (Number(i.amount) || 0), 0);
       const pendingIncomeThisMonth = totalIncomeThisMonth - receivedIncomeThisMonth;
-      const projectedSurplus = totalIncomeThisMonth - totalLoanThisMonth;
+      const projectedSurplus = totalIncomeThisMonth - totalOutThisMonth;
+
+      // 8. Subscription & tiết kiệm
+      const monthlySubTotal = state.subscriptions.filter(s => s.active).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const savingItems = state.installments.filter(i => i.kind === 'saving');
+      const savedTotal = sumAmt(savingItems.filter(i => i.paid));
+      const savingPlanTotal = sumAmt(savingItems);
 
       return {
         curMonth,
@@ -375,21 +578,27 @@
         totalCreditDebt,
         unpaidDueThisMonth,
         unpaidDueThisMonthList,
-        totalLoanThisMonth,
+        loanThisMonth,
+        subThisMonth,
+        savingThisMonth,
+        totalOutThisMonth,
         totalLongTermDebt,
         netAvailableThisMonth,
         netWorth,
         totalIncomeThisMonth,
         receivedIncomeThisMonth,
         pendingIncomeThisMonth,
-        projectedSurplus
+        projectedSurplus,
+        monthlySubTotal,
+        savedTotal,
+        savingPlanTotal
       };
     }
 
     // Installment status badge helper
     function getInstallmentBadge(inst) {
       if (inst.paid) {
-        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">✅ Đã trả</span>`;
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">✅ ${inst.kind === 'saving' ? 'Đã gửi' : 'Đã trả'}</span>`;
       }
       const diff = daysFromToday(inst.dueDate);
       if (diff < 0) {
@@ -417,7 +626,9 @@
         dashboard: ['Tổng quan tài chính', formatMonthVN(getCurrentMonthKey())],
         accounts: ['Tài khoản & Thẻ Credit', `${state.accounts.length} tài khoản đang theo dõi`],
         loans: ['Quản lý Khoản vay', `${state.loans.length} khoản vay`],
-        schedule: ['Lịch trả theo tháng', 'Tự động gom nhóm theo từng tháng'],
+        subs: ['Subscription', `${state.subscriptions.filter(s => s.active).length} đang chạy • ${formatVND(computeKPIs().monthlySubTotal)}/tháng`],
+        savings: ['Tiết kiệm', `${state.savings.length} khoản tiết kiệm`],
+        schedule: ['Lịch trả theo tháng', 'Vay • Subscription • Tiết kiệm'],
         income: ['Lương & Thu nhập', formatMonthVN(getCurrentMonthKey())]
       };
       document.getElementById('header-title').textContent = titles[tab][0];
@@ -432,6 +643,8 @@
       if (currentTab === 'dashboard') container.innerHTML = renderDashboard();
       else if (currentTab === 'accounts') container.innerHTML = renderAccounts();
       else if (currentTab === 'loans') container.innerHTML = renderLoans();
+      else if (currentTab === 'subs') container.innerHTML = renderSubscriptions();
+      else if (currentTab === 'savings') container.innerHTML = renderSavings();
       else if (currentTab === 'schedule') container.innerHTML = renderSchedule();
       else if (currentTab === 'income') container.innerHTML = renderIncome();
     }
@@ -443,13 +656,13 @@
       const kpi = computeKPIs();
 
       const dueListHtml = kpi.unpaidDueThisMonthList.length === 0
-        ? `<div class="text-center py-6 text-slate-400 text-sm">🎉 Tuyệt vời! Không còn kỳ vay nào cần trả tháng này.</div>`
+        ? `<div class="text-center py-6 text-slate-400 text-sm">🎉 Tuyệt vời! Không còn khoản nào cần trả/đóng tháng này.</div>`
         : kpi.unpaidDueThisMonthList.map(inst => `
             <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100 hover:border-slate-200 transition">
               <button onclick="toggleInstallmentPaid('${inst.id}')" class="w-7 h-7 rounded-xl border-2 border-slate-300 bg-white flex items-center justify-center shrink-0 active:scale-90 transition hover:border-blue-600" aria-label="Đánh dấu đã trả">
               </button>
               <div class="flex-1 min-w-0">
-                <p class="text-sm font-semibold text-slate-800 truncate">Kỳ ${inst.periodNumber}/${inst.totalPeriods} - ${escapeHtml(inst.loanName)}</p>
+                <p class="text-sm font-semibold text-slate-800 truncate">${instLabel(inst)}</p>
                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                   <span class="text-xs text-slate-500">Hạn: ${formatDateVN(inst.dueDate)}</span>
                   ${getInstallmentBadge(inst)}
@@ -471,7 +684,7 @@
           <p class="text-3xl font-extrabold tracking-tight mt-1.5 ${kpi.netAvailableThisMonth < 0 ? 'text-rose-400' : 'text-white'}">
             ${formatVND(kpi.netAvailableThisMonth)}
           </p>
-          <p class="text-[11px] text-slate-300 mt-1">Tiền đang có − Nợ thẻ Credit − Kỳ vay chưa trả tháng này</p>
+          <p class="text-[11px] text-slate-300 mt-1">Tiền đang có − Nợ thẻ Credit − Khoản chưa trả/đóng tháng này</p>
 
           <div class="mt-4 pt-3.5 border-t border-white/10 flex items-center justify-between">
             <div>
@@ -498,14 +711,24 @@
             <p class="text-[10px] text-slate-400 mt-0.5">Tổng tiền đã quẹt thẻ</p>
           </div>
           <div onclick="switchTab('schedule')" class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 cursor-pointer active:scale-[0.98] transition">
-            <p class="text-[11px] font-medium text-slate-500">🔔 Vay chưa trả tháng này</p>
+            <p class="text-[11px] font-medium text-slate-500">🔔 Cần chi tháng này</p>
             <p class="text-base font-bold text-amber-600 mt-1">${formatVND(kpi.unpaidDueThisMonth)}</p>
-            <p class="text-[10px] text-slate-400 mt-0.5">${kpi.unpaidDueThisMonthList.length} kỳ cần thanh toán</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">${kpi.unpaidDueThisMonthList.length} khoản (vay, đăng ký, tiết kiệm)</p>
           </div>
           <div onclick="switchTab('loans')" class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 cursor-pointer active:scale-[0.98] transition">
             <p class="text-[11px] font-medium text-slate-500">🏦 Tổng còn nợ dài hạn</p>
             <p class="text-base font-bold text-slate-900 mt-1">${formatVND(kpi.totalLongTermDebt)}</p>
             <p class="text-[10px] text-slate-400 mt-0.5">Gốc + lãi chưa trả</p>
+          </div>
+          <div onclick="switchTab('subs')" class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 cursor-pointer active:scale-[0.98] transition">
+            <p class="text-[11px] font-medium text-slate-500">🔁 Subscription / tháng</p>
+            <p class="text-base font-bold text-slate-900 mt-1">${formatVND(kpi.monthlySubTotal)}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">${state.subscriptions.filter(s => s.active).length} khoản đang chạy</p>
+          </div>
+          <div onclick="switchTab('savings')" class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 cursor-pointer active:scale-[0.98] transition">
+            <p class="text-[11px] font-medium text-slate-500">🐷 Đã tiết kiệm</p>
+            <p class="text-base font-bold text-emerald-600 mt-1">${formatVND(kpi.savedTotal)}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">Kế hoạch: ${formatVND(kpi.savingPlanTotal)}</p>
           </div>
         </section>
 
@@ -521,8 +744,16 @@
               <span class="font-semibold text-emerald-600">+ ${formatVND(kpi.totalIncomeThisMonth)}</span>
             </div>
             <div class="flex justify-between items-center">
-              <span class="text-slate-500">Tổng phải trả vay tháng này</span>
-              <span class="font-semibold text-rose-600">− ${formatVND(kpi.totalLoanThisMonth)}</span>
+              <span class="text-slate-500">Trả vay tháng này</span>
+              <span class="font-semibold text-rose-600">− ${formatVND(kpi.loanThisMonth)}</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-500">Subscription tháng này</span>
+              <span class="font-semibold text-rose-600">− ${formatVND(kpi.subThisMonth)}</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-500">Gửi tiết kiệm tháng này</span>
+              <span class="font-semibold text-amber-600">− ${formatVND(kpi.savingThisMonth)}</span>
             </div>
             <div class="pt-2 border-t border-slate-100 flex justify-between items-center text-sm">
               <span class="font-bold text-slate-800">Dư dự kiến tháng này</span>
@@ -535,7 +766,7 @@
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
           <div class="flex items-center justify-between mb-3">
             <div>
-              <h2 class="text-sm font-bold text-slate-800">Cần trả tháng này</h2>
+              <h2 class="text-sm font-bold text-slate-800">Cần trả / đóng tháng này</h2>
               <p class="text-[11px] text-slate-400">Chạm ô vuông để đánh dấu đã trả</p>
             </div>
             <button onclick="switchTab('schedule')" class="text-xs font-semibold text-blue-600">Xem tất cả</button>
@@ -677,7 +908,7 @@
         <div class="space-y-3">
           ${state.loans.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-400">Chưa có khoản vay nào. Bấm "+ Thêm khoản vay" để tự động chia kỳ theo tháng.</div>` :
             state.loans.map(loan => {
-              const related = state.installments.filter(i => i.loanId === loan.id);
+              const related = state.installments.filter(i => i.kind === 'loan' && i.sourceId === loan.id);
               const paidCount = related.filter(i => i.paid).length;
               const totalPeriods = related.length || loan.termMonths;
               const remainingPeriods = Math.max(0, totalPeriods - paidCount);
@@ -696,7 +927,7 @@
                           ${isDone ? 'Đã tất toán' : 'Đang trả'}
                         </span>
                       </div>
-                      <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(loan.lender || 'Không rõ bên cho vay')} • Lãi ${loan.interestRate}%/năm</p>
+                      <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(loan.lender || 'Không rõ bên cho vay')} • ${loan.calcMode === 'manual' ? 'Trả cố định hàng tháng' : `Lãi ${loan.interestRate}%/${loan.rateUnit === 'month' ? 'tháng' : 'năm'}`}</p>
                     </div>
                     <button onclick="confirmDeleteLoan('${loan.id}')" class="text-xs font-semibold text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">Xóa</button>
                   </div>
@@ -747,7 +978,8 @@
       let list = [...state.installments];
       if (scheduleFilterStatus === 'unpaid') list = list.filter(i => !i.paid);
       if (scheduleFilterStatus === 'paid') list = list.filter(i => i.paid);
-      if (scheduleFilterLoanId !== 'all') list = list.filter(i => i.loanId === scheduleFilterLoanId);
+      if (scheduleFilterKind !== 'all') list = list.filter(i => i.kind === scheduleFilterKind);
+      if (scheduleFilterLoanId !== 'all') list = list.filter(i => i.sourceId === scheduleFilterLoanId);
 
       // Sort by dueDate ascending
       list.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
@@ -761,9 +993,16 @@
       });
       const monthKeys = Object.keys(groups).sort();
 
-      const loanOptions = state.loans.map(l =>
-        `<option value="${l.id}" ${scheduleFilterLoanId === l.id ? 'selected' : ''}>${escapeHtml(l.name)}</option>`
+      const sourceGroups = [
+        ['loan', 'Khoản vay', state.loans],
+        ['sub', 'Subscription', state.subscriptions],
+        ['saving', 'Tiết kiệm', state.savings]
+      ].filter(g => scheduleFilterKind === 'all' || scheduleFilterKind === g[0]);
+      const sourceOptions = sourceGroups.map(([, label, items]) =>
+        `<optgroup label="${label}">${items.map(s => `<option value="${s.id}" ${scheduleFilterLoanId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}</optgroup>`
       ).join('');
+      const sourceCount = sourceGroups.reduce((n, g) => n + g[2].length, 0);
+      const kindBtn = (k, label) => `<button onclick="setScheduleKind('${k}')" class="py-1.5 rounded-lg text-xs font-semibold transition ${scheduleFilterKind === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">${label}</button>`;
 
       return `
         <!-- Filter Bar -->
@@ -773,9 +1012,12 @@
             <button onclick="setScheduleStatus('unpaid')" class="py-1.5 rounded-lg text-xs font-semibold transition ${scheduleFilterStatus === 'unpaid' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">Chưa trả</button>
             <button onclick="setScheduleStatus('paid')" class="py-1.5 rounded-lg text-xs font-semibold transition ${scheduleFilterStatus === 'paid' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">Đã trả</button>
           </div>
+          <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl">
+            ${kindBtn('all', 'Mọi loại')}${kindBtn('loan', 'Vay')}${kindBtn('sub', 'Đăng ký')}${kindBtn('saving', 'Tiết kiệm')}
+          </div>
           <select onchange="setScheduleLoan(this.value)" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <option value="all">Tất cả khoản vay (${state.loans.length})</option>
-            ${loanOptions}
+            <option value="all">Tất cả (${sourceCount})</option>
+            ${sourceOptions}
           </select>
         </div>
 
@@ -795,7 +1037,7 @@
                       📅 ${formatMonthVN(mKey)}
                       ${isCurrent ? '<span class="text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded-full">Tháng này</span>' : ''}
                     </h3>
-                    <p class="text-[11px] text-slate-500 mt-0.5">${items.length} kỳ • Chưa trả: <b class="${unpaidMonth > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatVND(unpaidMonth)}</b></p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">${items.length} khoản • Chưa trả: <b class="${unpaidMonth > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatVND(unpaidMonth)}</b></p>
                   </div>
                   <div class="text-right">
                     <p class="text-[10px] text-slate-400">Tổng tháng</p>
@@ -809,7 +1051,7 @@
                         ${inst.paid ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
                       </button>
                       <div class="flex-1 min-w-0">
-                        <p class="text-sm font-semibold ${inst.paid ? 'line-through text-slate-400' : 'text-slate-800'} truncate">Kỳ ${inst.periodNumber}/${inst.totalPeriods} - ${escapeHtml(inst.loanName)}</p>
+                        <p class="text-sm font-semibold ${inst.paid ? 'line-through text-slate-400' : 'text-slate-800'} truncate">${instLabel(inst)}</p>
                         <div class="flex items-center gap-2 mt-1 flex-wrap">
                           <span class="text-xs text-slate-500">${formatDateVN(inst.dueDate)}</span>
                           ${getInstallmentBadge(inst)}
@@ -908,7 +1150,7 @@
       inst.paid = !inst.paid;
       saveState();
       renderApp();
-      showToast(inst.paid ? 'Đã đánh dấu thanh toán kỳ vay' : 'Đã chuyển về chưa thanh toán');
+      showToast(inst.paid ? (inst.kind === 'saving' ? 'Đã đánh dấu đã gửi tiết kiệm' : 'Đã đánh dấu đã thanh toán') : (inst.kind === 'saving' ? 'Đã chuyển về chưa gửi' : 'Đã chuyển về chưa thanh toán'));
     }
 
     // Toggle Income Received
@@ -931,6 +1173,7 @@
       renderApp();
     }
     function viewLoanSchedule(loanId) {
+      scheduleFilterKind = 'loan';
       scheduleFilterLoanId = loanId;
       scheduleFilterStatus = 'all';
       switchTab('schedule');
@@ -958,16 +1201,16 @@
           </div>
           <div id="acc-regular-fields" class="${type === 'Credit' ? 'hidden' : ''}">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Số dư hiện có (VND)</label>
-            <input id="acc-balance" type="number" min="0" step="1000" value="${acc ? acc.balance : ''}" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="acc-balance" type="number" min="0" step="any" value="${acc ? acc.balance : ''}" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div id="acc-credit-fields" class="space-y-3 ${type === 'Credit' ? '' : 'hidden'}">
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Hạn mức thẻ (VND)</label>
-              <input id="acc-limit" type="number" min="0" step="1000" value="${acc ? acc.limit : ''}" placeholder="50000000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <input id="acc-limit" type="number" min="0" step="any" value="${acc ? acc.limit : ''}" placeholder="50000000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền đã dùng / Dư nợ hiện tại (VND)</label>
-              <input id="acc-used" type="number" min="0" step="1000" value="${acc ? acc.used : ''}" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <input id="acc-used" type="number" min="0" step="any" value="${acc ? acc.used : ''}" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-sm transition">Lưu tài khoản</button>
@@ -1038,34 +1281,41 @@
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền vay (VND)</label>
-              <input id="loan-principal" type="number" required min="1000" step="1000" oninput="updateLoanPreview()" placeholder="20000000" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Lãi suất (%/năm)</label>
-              <input id="loan-rate" type="number" min="0" step="0.1" value="0" oninput="updateLoanPreview()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày trả kỳ 1</label>
-              <input id="loan-start" type="date" required value="${today}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <input id="loan-principal" type="number" required min="1" step="any" oninput="updateLoanPreview()" placeholder="20000000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Số kỳ hạn (tháng)</label>
-              <input id="loan-term" type="number" required min="1" max="240" value="12" oninput="updateLoanPreview()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <input id="loan-term" type="number" required min="1" max="240" value="12" oninput="updateLoanPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Cách tính tiền trả mỗi tháng</label>
-            <select id="loan-mode" onchange="updateLoanPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="pmt">Tự tính theo PMT (dư nợ giảm dần)</option>
-              <option value="flat">Tự tính lãi phẳng (chia đều gốc + lãi)</option>
-              <option value="manual">Nhập tay số tiền trả mỗi tháng</option>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày trả kỳ 1</label>
+            <input id="loan-start" type="date" required value="${today}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Cách nhập khoản vay</label>
+            <select id="loan-mode" onchange="updateLoanPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+              <option value="rate-year">Theo lãi suất năm (%/năm)</option>
+              <option value="rate-month">Theo lãi suất tháng (%/tháng)</option>
+              <option value="manual">Theo số tiền phải đóng hàng tháng</option>
             </select>
+          </div>
+          <div id="loan-rate-wrap" class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label id="loan-rate-label" class="block text-xs font-semibold text-slate-600 mb-1">Lãi suất (%/năm)</label>
+              <input id="loan-rate" type="number" min="0" step="any" value="0" oninput="updateLoanPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kiểu tính lãi</label>
+              <select id="loan-method" onchange="updateLoanPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                <option value="pmt">Dư nợ giảm dần</option>
+                <option value="flat">Lãi phẳng</option>
+              </select>
+            </div>
           </div>
           <div id="loan-manual-wrap" class="hidden">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền trả mỗi tháng (VND)</label>
-            <input id="loan-manual" type="number" min="0" step="1000" oninput="updateLoanPreview()" placeholder="2000000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="loan-manual" type="number" min="0" step="any" oninput="updateLoanPreview()" placeholder="2000000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
 
           <!-- Live Calculation Preview -->
@@ -1086,42 +1336,56 @@
       `);
     }
 
-    function updateLoanPreview() {
-      const mode = document.getElementById('loan-mode').value;
-      document.getElementById('loan-manual-wrap').classList.toggle('hidden', mode !== 'manual');
-      const principal = document.getElementById('loan-principal').value;
-      const rate = document.getElementById('loan-rate').value;
-      const term = Math.max(1, parseInt(document.getElementById('loan-term').value, 10) || 1);
-      const manual = document.getElementById('loan-manual').value;
+    // Đọc form khoản vay -> thông số tính toán
+    function readLoanForm() {
+      const mode = document.getElementById('loan-mode').value; // rate-year | rate-month | manual
+      const method = document.getElementById('loan-method').value; // pmt | flat
+      const rateInput = Number(document.getElementById('loan-rate').value) || 0;
+      const rateUnit = mode === 'rate-month' ? 'month' : 'year';
+      const annualRate = rateUnit === 'month' ? rateInput * 12 : rateInput; // quy về %/năm
+      const calcMode = mode === 'manual' ? 'manual' : method;
+      return {
+        mode, calcMode, rateUnit,
+        interestRate: mode === 'manual' ? 0 : rateInput,
+        annualRate: mode === 'manual' ? 0 : annualRate,
+        principal: Number(document.getElementById('loan-principal').value) || 0,
+        termMonths: Math.max(1, parseInt(document.getElementById('loan-term').value, 10) || 1),
+        manual: document.getElementById('loan-manual').value
+      };
+    }
 
-      const monthly = calculateMonthlyPayment(principal, rate, term, mode, manual);
+    function updateLoanPreview() {
+      const f = readLoanForm();
+      document.getElementById('loan-manual-wrap').classList.toggle('hidden', f.mode !== 'manual');
+      document.getElementById('loan-rate-wrap').classList.toggle('hidden', f.mode === 'manual');
+      document.getElementById('loan-rate-label').textContent = f.rateUnit === 'month' ? 'Lãi suất (%/tháng)' : 'Lãi suất (%/năm)';
+
+      const monthly = calculateMonthlyPayment(f.principal, f.annualRate, f.termMonths, f.calcMode, f.manual);
       document.getElementById('loan-preview-monthly').textContent = formatVND(monthly);
-      document.getElementById('loan-preview-total').textContent = formatVND(monthly * term);
+      document.getElementById('loan-preview-total').textContent = formatVND(monthly * f.termMonths);
     }
 
     function saveLoan(e) {
       e.preventDefault();
       const name = document.getElementById('loan-name').value.trim();
       const lender = document.getElementById('loan-lender').value.trim();
-      const principal = Number(document.getElementById('loan-principal').value) || 0;
-      const interestRate = Number(document.getElementById('loan-rate').value) || 0;
       const startDate = document.getElementById('loan-start').value;
-      const termMonths = Math.max(1, parseInt(document.getElementById('loan-term').value, 10) || 1);
-      const calcMode = document.getElementById('loan-mode').value;
-      const manual = document.getElementById('loan-manual').value;
-      const monthlyPayment = calculateMonthlyPayment(principal, interestRate, termMonths, calcMode, manual);
+      const f = readLoanForm();
+      const monthlyPayment = calculateMonthlyPayment(f.principal, f.annualRate, f.termMonths, f.calcMode, f.manual);
 
       const newLoan = {
         id: uid('loan'),
         name,
         lender,
-        principal,
-        interestRate,
+        principal: f.principal,
+        interestRate: f.interestRate,
+        rateUnit: f.rateUnit,
         startDate,
-        termMonths,
-        calcMode,
+        termMonths: f.termMonths,
+        calcMode: f.calcMode,
         monthlyPayment
       };
+      const termMonths = f.termMonths;
 
       const newInstallments = generateInstallmentsForLoan(newLoan, 0);
       state.loans.push(newLoan);
@@ -1147,7 +1411,7 @@
 
     function deleteLoan(id) {
       state.loans = state.loans.filter(l => l.id !== id);
-      state.installments = state.installments.filter(i => i.loanId !== id);
+      state.installments = state.installments.filter(i => !(i.kind === 'loan' && i.sourceId === id));
       if (scheduleFilterLoanId === id) scheduleFilterLoanId = 'all';
       saveState();
       closeModal();
@@ -1161,14 +1425,14 @@
       if (!inst) return;
       openModal('Sửa kỳ trả', `
         <form onsubmit="saveInstallmentEdit(event, '${id}')" class="space-y-3.5">
-          <p class="text-xs text-slate-500">Kỳ ${inst.periodNumber}/${inst.totalPeriods} - <b>${escapeHtml(inst.loanName)}</b></p>
+          <p class="text-xs text-slate-500"><b>${instLabel(inst)}</b></p>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày đến hạn</label>
             <input id="inst-date" type="date" required value="${inst.dueDate}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền kỳ này (VND)</label>
-            <input id="inst-amount" type="number" required min="0" step="1000" value="${inst.amount}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="inst-amount" type="number" required min="0" step="any" value="${inst.amount}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Cập nhật kỳ này</button>
         </form>
@@ -1187,6 +1451,447 @@
       showToast('Đã cập nhật số tiền kỳ trả');
     }
 
+    // =========================================================================
+    // HELPERS CHUNG CHO LỊCH TRẢ (Vay / Subscription / Tiết kiệm)
+    // =========================================================================
+    function instLabel(inst) {
+      const name = escapeHtml(inst.name || '');
+      if (inst.kind === 'sub') {
+        return `🔁 ${name}${inst.totalPeriods ? ` (${inst.periodNumber}/${inst.totalPeriods})` : ''}`;
+      }
+      if (inst.kind === 'saving') return `🐷 Kỳ ${inst.periodNumber}/${inst.totalPeriods} - ${name}`;
+      return `Kỳ ${inst.periodNumber}/${inst.totalPeriods} - ${name}`;
+    }
+
+    function setScheduleKind(kind) {
+      scheduleFilterKind = kind;
+      scheduleFilterLoanId = 'all';
+      renderApp();
+    }
+
+    function viewSourceSchedule(sourceId, kind) {
+      scheduleFilterKind = kind || 'all';
+      scheduleFilterLoanId = sourceId;
+      scheduleFilterStatus = 'all';
+      switchTab('schedule');
+    }
+
+    function confirmDeleteSource(kind, id) {
+      const list = kind === 'sub' ? state.subscriptions : state.savings;
+      const item = list.find(x => x.id === id);
+      if (!item) return;
+      const what = kind === 'sub' ? 'subscription' : 'khoản tiết kiệm';
+      openModal(`Xóa ${what}`, `
+        <p class="text-sm text-slate-600">Xóa ${what} <b>${escapeHtml(item.name)}</b> sẽ xóa luôn toàn bộ các kỳ liên quan trong Lịch trả. Bạn có chắc không?</p>
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Hủy</button>
+          <button onclick="deleteSource('${kind}', '${id}')" class="py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">Xóa</button>
+        </div>
+      `);
+    }
+
+    function deleteSource(kind, id) {
+      if (kind === 'sub') state.subscriptions = state.subscriptions.filter(x => x.id !== id);
+      else state.savings = state.savings.filter(x => x.id !== id);
+      state.installments = state.installments.filter(i => !(i.kind === kind && i.sourceId === id));
+      if (scheduleFilterLoanId === id) scheduleFilterLoanId = 'all';
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã xóa và gỡ các kỳ liên quan khỏi Lịch trả');
+    }
+
+    // =========================================================================
+    // SUBSCRIPTION (chi phí đăng ký hằng tháng: gym, tài khoản, ứng dụng...)
+    // =========================================================================
+    const SUB_HORIZON_MONTHS = 12; // luôn sinh sẵn lịch 12 tháng tới cho subscription không giới hạn
+
+    // minDate: chỉ sinh các kỳ có ngày >= minDate (dùng khi tiếp tục subscription đã tạm dừng)
+    function generateSubInstallments(sub, existingPeriods, minDate = '') {
+      const items = [];
+      const fixed = sub.termMonths > 0;
+      const horizonEnd = addMonths(getTodayStr(), SUB_HORIZON_MONTHS);
+      const limit = fixed ? sub.termMonths : 600;
+      for (let k = 0; k < limit; k++) {
+        const due = addMonths(sub.startDate, k);
+        if (!fixed && due > horizonEnd) break;
+        if (existingPeriods.has(k + 1)) continue;
+        if (minDate && due < minDate) continue;
+        items.push({
+          id: uid('inst'),
+          kind: 'sub',
+          sourceId: sub.id,
+          name: sub.name,
+          periodNumber: k + 1,
+          totalPeriods: fixed ? sub.termMonths : null,
+          dueDate: due,
+          amount: sub.amount,
+          paid: false
+        });
+      }
+      return items;
+    }
+
+    function ensureSubscriptionInstallments() {
+      let changed = false;
+      state.subscriptions.forEach(sub => {
+        if (!sub.active) return;
+        const have = new Set(state.installments.filter(i => i.kind === 'sub' && i.sourceId === sub.id).map(i => i.periodNumber));
+        const add = generateSubInstallments(sub, have, have.size ? getTodayStr() : '');
+        if (add.length) {
+          state.installments.push(...add);
+          changed = true;
+        }
+      });
+      if (changed) saveState();
+    }
+
+    function renderSubscriptions() {
+      const active = state.subscriptions.filter(s => s.active);
+      const monthlyTotal = active.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+      const cards = state.subscriptions.map(sub => {
+        const related = state.installments.filter(i => i.kind === 'sub' && i.sourceId === sub.id);
+        const paidCount = related.filter(i => i.paid).length;
+        const next = related.filter(i => !i.paid).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+        const fixed = sub.termMonths > 0;
+        const day = Number((sub.startDate || '').slice(8, 10)) || 1;
+        const isDone = fixed && related.length > 0 && related.every(i => i.paid);
+        const statusText = isDone ? 'Đã kết thúc' : (sub.active ? 'Đang chạy' : 'Tạm dừng');
+        const statusCls = isDone ? 'bg-emerald-50 text-emerald-700' : (sub.active ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-500');
+
+        return `
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3 ${sub.active ? '' : 'opacity-75'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm font-bold text-slate-900">🔁 ${escapeHtml(sub.name)}</h3>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${statusCls}">${statusText}</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(sub.note || 'Chi phí hằng tháng')} • Ngày ${day} hằng tháng • ${fixed ? sub.termMonths + ' tháng' : 'Không giới hạn'}</p>
+              </div>
+              <p class="text-sm font-extrabold text-slate-900 shrink-0">${formatVND(sub.amount)}</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2.5 text-center">
+              <div>
+                <p class="text-[10px] text-slate-400">Kỳ tới</p>
+                <p class="text-xs font-bold text-slate-800 mt-0.5">${next && sub.active ? formatDateVN(next.dueDate) : '—'}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-400">Đã trả</p>
+                <p class="text-xs font-bold text-slate-800 mt-0.5">${paidCount} kỳ</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-400">Mỗi năm</p>
+                <p class="text-xs font-bold text-rose-600 mt-0.5">${formatVND((Number(sub.amount) || 0) * 12)}</p>
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <button onclick="viewSourceSchedule('${sub.id}', 'sub')" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Xem lịch →</button>
+              <button onclick="openSubModal('${sub.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-semibold transition">Sửa</button>
+              ${fixed ? '' : `<button onclick="toggleSubActive('${sub.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">${sub.active ? 'Tạm dừng' : 'Tiếp tục'}</button>`}
+              <button onclick="confirmDeleteSource('sub', '${sub.id}')" class="px-3 py-2 rounded-xl text-rose-500 hover:bg-rose-50 text-xs font-semibold transition">Xóa</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500">Chi mỗi tháng (đang chạy)</p>
+            <p class="text-xl font-extrabold text-slate-900">${formatVND(monthlyTotal)}</p>
+            <p class="text-[11px] text-slate-400">≈ ${formatVND(monthlyTotal * 12)} / năm</p>
+          </div>
+          <button onclick="openSubModal()" class="bg-blue-700 hover:bg-blue-800 active:scale-95 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
+            + Thêm subscription
+          </button>
+        </div>
+        <div class="space-y-3">
+          ${state.subscriptions.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-400">Chưa có subscription nào. Thêm gym, Netflix, iCloud... để tự động đưa vào Lịch trả hằng tháng.</div>` : cards}
+        </div>
+      `;
+    }
+
+    function openSubModal(editId = null) {
+      const sub = editId ? state.subscriptions.find(s => s.id === editId) : null;
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+      openModal(sub ? 'Sửa subscription' : 'Thêm subscription', `
+        <form onsubmit="saveSub(event, '${editId || ''}')" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên</label>
+            <input id="sub-name" type="text" required value="${escapeHtml(sub?.name || '')}" placeholder="VD: Gym, Netflix, iCloud..." class="${inp}" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ghi chú / phân loại</label>
+            <input id="sub-note" type="text" value="${escapeHtml(sub?.note || '')}" placeholder="VD: Thể thao, Giải trí, Phần mềm..." class="${inp}" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền mỗi tháng (VND)</label>
+            <input id="sub-amount" type="number" required min="0" step="any" value="${sub ? sub.amount : ''}" placeholder="300000" class="${inp}" />
+          </div>
+          ${sub ? `<p class="text-[11px] text-slate-400">Đổi số tiền sẽ áp dụng cho các kỳ chưa trả.</p>` : `
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày trừ tiền kỳ tới</label>
+              <input id="sub-start" type="date" required value="${getTodayStr()}" class="${inp}" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Số tháng</label>
+              <input id="sub-term" type="number" min="0" max="240" placeholder="Để trống = không giới hạn" class="${inp}" />
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400">Không giới hạn: app tự sinh sẵn lịch 12 tháng tới và tự gia hạn khi mở app.</p>`}
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-sm transition">${sub ? 'Lưu thay đổi' : 'Lưu & thêm vào Lịch trả'}</button>
+        </form>
+      `);
+    }
+
+    function saveSub(e, editId) {
+      e.preventDefault();
+      const name = document.getElementById('sub-name').value.trim();
+      const note = document.getElementById('sub-note').value.trim();
+      const amount = Number(document.getElementById('sub-amount').value) || 0;
+
+      if (editId) {
+        const sub = state.subscriptions.find(s => s.id === editId);
+        if (!sub) return;
+        sub.name = name;
+        sub.note = note;
+        sub.amount = amount;
+        state.installments.forEach(i => {
+          if (i.kind === 'sub' && i.sourceId === sub.id) {
+            i.name = name;
+            if (!i.paid) i.amount = amount;
+          }
+        });
+        showToast('Đã cập nhật subscription');
+      } else {
+        const startDate = document.getElementById('sub-start').value;
+        const term = parseInt(document.getElementById('sub-term').value, 10);
+        const sub = { id: uid('sub'), name, note, amount, startDate, termMonths: term > 0 ? term : 0, active: true };
+        state.subscriptions.push(sub);
+        state.installments.push(...generateSubInstallments(sub, new Set()));
+        showToast('Đã thêm subscription vào Lịch trả');
+      }
+      saveState();
+      closeModal();
+      renderApp();
+    }
+
+    function toggleSubActive(id) {
+      const sub = state.subscriptions.find(s => s.id === id);
+      if (!sub || sub.termMonths > 0) return;
+      if (sub.active) {
+        sub.active = false;
+        // bỏ các kỳ chưa trả trong tương lai
+        const today = getTodayStr();
+        state.installments = state.installments.filter(i => !(i.kind === 'sub' && i.sourceId === id && !i.paid && i.dueDate > today));
+        showToast('Đã tạm dừng subscription');
+      } else {
+        sub.active = true;
+        ensureSubscriptionInstallments();
+        showToast('Đã tiếp tục subscription');
+      }
+      saveState();
+      renderApp();
+    }
+
+    // =========================================================================
+    // TIẾT KIỆM (đóng mỗi tháng trong N tháng)
+    // =========================================================================
+    function savingPlan(mode, amount, term) {
+      const n = Math.max(1, parseInt(term, 10) || 1);
+      const a = Number(amount) || 0;
+      if (mode === 'target') {
+        const monthly = Math.round(a / n);
+        return { monthly, last: Math.round(a) - monthly * (n - 1), total: Math.round(a), n };
+      }
+      const monthly = Math.round(a);
+      return { monthly, last: monthly, total: monthly * n, n };
+    }
+
+    function generateSavingInstallments(sv) {
+      const plan = savingPlan(sv.mode, sv.mode === 'target' ? sv.targetAmount : sv.monthlyAmount, sv.termMonths);
+      const items = [];
+      for (let i = 1; i <= plan.n; i++) {
+        items.push({
+          id: uid('inst'),
+          kind: 'saving',
+          sourceId: sv.id,
+          name: sv.name,
+          periodNumber: i,
+          totalPeriods: plan.n,
+          dueDate: addMonths(sv.startDate, i - 1),
+          amount: i === plan.n ? plan.last : plan.monthly,
+          paid: false
+        });
+      }
+      return items;
+    }
+
+    function renderSavings() {
+      const all = state.installments.filter(i => i.kind === 'saving');
+      const sumAmt = l => l.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+      const savedTotal = sumAmt(all.filter(i => i.paid));
+      const planTotal = sumAmt(all);
+
+      const cards = state.savings.map(sv => {
+        const items = all.filter(i => i.sourceId === sv.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+        const paidItems = items.filter(i => i.paid);
+        const saved = sumAmt(paidItems);
+        const total = sumAmt(items);
+        const remaining = Math.max(0, total - saved);
+        const pct = total > 0 ? Math.round((saved / total) * 100) : 0;
+        const isDone = items.length > 0 && paidItems.length === items.length;
+        const next = items.find(i => !i.paid);
+        const endDate = items.length ? items[items.length - 1].dueDate : sv.startDate;
+
+        return `
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm font-bold text-slate-900">🐷 ${escapeHtml(sv.name)}</h3>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}">${isDone ? 'Hoàn thành' : 'Đang gửi'}</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">${formatVND(items[0] ? items[0].amount : 0)}/tháng • ${items.length} tháng • Mục tiêu ${formatVND(total)}</p>
+              </div>
+              <button onclick="confirmDeleteSource('saving', '${sv.id}')" class="text-xs font-semibold text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">Xóa</button>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-medium text-slate-600">Đã gửi: <b>${paidItems.length}/${items.length}</b> kỳ</span>
+                <span class="font-bold text-emerald-600">${pct}%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: ${pct}%"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2.5 text-center">
+              <div>
+                <p class="text-[10px] text-slate-400">Đã tiết kiệm</p>
+                <p class="text-xs font-bold text-emerald-600 mt-0.5">${formatVND(saved)}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-400">Còn cần gửi</p>
+                <p class="text-xs font-bold text-slate-800 mt-0.5">${formatVND(remaining)}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-400">${isDone ? 'Kết thúc' : 'Kỳ tới'}</p>
+                <p class="text-xs font-bold text-slate-800 mt-0.5">${formatDateVN(isDone ? endDate : (next ? next.dueDate : endDate))}</p>
+              </div>
+            </div>
+
+            <button onclick="viewSourceSchedule('${sv.id}', 'saving')" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Xem lịch gửi từng tháng →</button>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500">Đã tiết kiệm</p>
+            <p class="text-xl font-extrabold text-emerald-600">${formatVND(savedTotal)}</p>
+            <p class="text-[11px] text-slate-400">Tổng kế hoạch: ${formatVND(planTotal)}</p>
+          </div>
+          <button onclick="openSavingModal()" class="bg-blue-700 hover:bg-blue-800 active:scale-95 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
+            + Thêm tiết kiệm
+          </button>
+        </div>
+        <div class="space-y-3">
+          ${state.savings.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-400">Chưa có khoản tiết kiệm nào. Thêm quỹ khẩn cấp, mua xe, du lịch... để tự động chia kỳ gửi theo tháng.</div>` : cards}
+        </div>
+      `;
+    }
+
+    function openSavingModal() {
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+      openModal('Thêm khoản tiết kiệm', `
+        <form onsubmit="saveSaving(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên khoản tiết kiệm</label>
+            <input id="sv-name" type="text" required placeholder="VD: Quỹ khẩn cấp, Mua xe, Du lịch..." class="${inp}" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Cách nhập</label>
+            <select id="sv-mode" onchange="updateSavingPreview()" class="${inp} bg-white">
+              <option value="monthly">Theo số tiền gửi mỗi tháng</option>
+              <option value="target">Theo số tiền mục tiêu</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label id="sv-amount-label" class="block text-xs font-semibold text-slate-600 mb-1">Số tiền mỗi tháng (VND)</label>
+              <input id="sv-amount" type="number" required min="1" step="any" oninput="updateSavingPreview()" placeholder="2000000" class="${inp}" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Số tháng</label>
+              <input id="sv-term" type="number" required min="1" max="240" value="12" oninput="updateSavingPreview()" class="${inp}" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày gửi kỳ 1</label>
+            <input id="sv-start" type="date" required value="${getTodayStr()}" oninput="updateSavingPreview()" class="${inp}" />
+          </div>
+
+          <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-xs space-y-1">
+            <div class="flex justify-between">
+              <span class="text-emerald-700">Gửi mỗi tháng:</span>
+              <span id="sv-preview-monthly" class="font-extrabold text-emerald-900">0 ₫</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-emerald-700">Tổng sau khi hoàn thành:</span>
+              <span id="sv-preview-total" class="font-bold text-emerald-900">0 ₫</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-emerald-700">Kỳ cuối:</span>
+              <span id="sv-preview-end" class="font-bold text-emerald-900">—</span>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-sm transition">Lưu & Chia kỳ theo tháng</button>
+        </form>
+      `);
+    }
+
+    function updateSavingPreview() {
+      const mode = document.getElementById('sv-mode').value;
+      document.getElementById('sv-amount-label').textContent = mode === 'target' ? 'Số tiền mục tiêu (VND)' : 'Số tiền mỗi tháng (VND)';
+      const plan = savingPlan(mode, document.getElementById('sv-amount').value, document.getElementById('sv-term').value);
+      const start = document.getElementById('sv-start').value || getTodayStr();
+      document.getElementById('sv-preview-monthly').textContent = formatVND(plan.monthly);
+      document.getElementById('sv-preview-total').textContent = formatVND(plan.total);
+      document.getElementById('sv-preview-end').textContent = formatDateVN(addMonths(start, plan.n - 1));
+    }
+
+    function saveSaving(e) {
+      e.preventDefault();
+      const mode = document.getElementById('sv-mode').value;
+      const amount = Number(document.getElementById('sv-amount').value) || 0;
+      const term = Math.max(1, parseInt(document.getElementById('sv-term').value, 10) || 1);
+      const plan = savingPlan(mode, amount, term);
+      const sv = {
+        id: uid('sv'),
+        name: document.getElementById('sv-name').value.trim(),
+        mode,
+        monthlyAmount: plan.monthly,
+        targetAmount: plan.total,
+        termMonths: term,
+        startDate: document.getElementById('sv-start').value
+      };
+      state.savings.push(sv);
+      state.installments.push(...generateSavingInstallments(sv));
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`Đã tạo khoản tiết kiệm & sinh ${term} kỳ gửi theo tháng`);
+    }
+
     // --- Income Modal ---
     function openIncomeModal(editId = null) {
       const inc = editId ? state.incomes.find(i => i.id === editId) : null;
@@ -1202,7 +1907,7 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền (VND)</label>
-            <input id="inc-amount" type="number" required min="0" step="1000" value="${inc ? inc.amount : ''}" placeholder="25000000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="inc-amount" type="number" required min="0" step="any" value="${inc ? inc.amount : ''}" placeholder="25000000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <label class="flex items-center gap-2.5 py-1 cursor-pointer">
             <input id="inc-received" type="checkbox" ${inc ? (inc.received ? 'checked' : '') : 'checked'} class="w-5 h-5 rounded text-blue-600" />
@@ -1275,7 +1980,8 @@
       // Trong app Android: ghi file tạm rồi mở bảng chia sẻ (lưu vào Drive, Zalo, Files...)
       if (cap && cap.isNativePlatform && cap.isNativePlatform()) {
         try {
-          const { Filesystem, Share } = cap.Plugins;
+          const Filesystem = cap.registerPlugin('Filesystem');
+          const Share = cap.registerPlugin('Share');
           const res = await Filesystem.writeFile({
             path: fileName,
             data: json,
@@ -1317,15 +2023,11 @@
       reader.onload = function(evt) {
         try {
           const parsed = JSON.parse(evt.target.result);
-          if (!Array.isArray(parsed.accounts) || !Array.isArray(parsed.loans) || !Array.isArray(parsed.installments)) {
+          if (!parsed || !Array.isArray(parsed.accounts) || !Array.isArray(parsed.loans) || !Array.isArray(parsed.installments)) {
             throw new Error('Invalid format');
           }
-          state = {
-            accounts: parsed.accounts,
-            loans: parsed.loans,
-            installments: parsed.installments,
-            incomes: Array.isArray(parsed.incomes) ? parsed.incomes : []
-          };
+          state = normalizeState(parsed);
+          ensureSubscriptionInstallments();
           saveState();
           closeModal();
           renderApp();
@@ -1349,8 +2051,9 @@
     }
 
     function resetSampleData() {
-      state = buildSampleData();
+      state = normalizeState(buildSampleData());
       scheduleFilterLoanId = 'all';
+      scheduleFilterKind = 'all';
       scheduleFilterStatus = 'all';
       saveState();
       closeModal();
@@ -1361,9 +2064,12 @@
     // =========================================================================
     // BOOTSTRAP
     // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
-      loadState();
+    window.addEventListener('DOMContentLoaded', async () => {
+      await Store.init();
+      state = await Store.load();
+      ensureSubscriptionInstallments();
       switchTab('dashboard');
+      if (Store.initError) showToast('Không mở được SQLite, đang dùng bộ nhớ tạm.');
     });
 
   </script>
