@@ -287,8 +287,16 @@ function getCapPlugin(name) {
       incomes: [['date', 'date', 'TEXT'], ['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['received', 'received', 'BOOL'], ['accountId', 'account_id', 'TEXT'], ['fixedId', 'fixed_id', 'TEXT']],
       fixedIncomes: [['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['startDate', 'start_date', 'TEXT'], ['active', 'active', 'BOOL'], ['lastGenMonth', 'last_gen_month', 'TEXT']],
       subscriptions: [['name', 'name', 'TEXT'], ['note', 'note', 'TEXT'], ['amount', 'amount', 'REAL'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['active', 'active', 'BOOL']],
-      savings: [['name', 'name', 'TEXT'], ['mode', 'mode', 'TEXT'], ['monthlyAmount', 'monthly_amount', 'REAL'], ['targetAmount', 'target_amount', 'REAL'], ['termMonths', 'term_months', 'INT'], ['startDate', 'start_date', 'TEXT']],
-      snapshots: [['at', 'at', 'TEXT'], ['total', 'total', 'REAL']]
+      savings: [
+        ['name', 'name', 'TEXT'], ['kind', 'kind', 'TEXT'], ['freq', 'freq', 'TEXT'],
+        ['mode', 'mode', 'TEXT'], ['monthlyAmount', 'monthly_amount', 'REAL'], ['targetAmount', 'target_amount', 'REAL'],
+        ['termMonths', 'term_months', 'INT'], ['termUnit', 'term_unit', 'TEXT'], ['termValue', 'term_value', 'INT'],
+        ['startDate', 'start_date', 'TEXT'], ['principal', 'principal', 'REAL'],
+        ['interestRate', 'interest_rate', 'REAL'], ['rateUnit', 'rate_unit', 'TEXT'], ['calcMethod', 'calc_method', 'TEXT'],
+        ['settled', 'settled', 'BOOL'], ['settledDate', 'settled_date', 'TEXT'], ['settledAmount', 'settled_amount', 'REAL'],
+        ['accountId', 'account_id', 'TEXT']
+      ],
+      snapshots: [['at', 'at', 'TEXT'], ['total', 'total', 'REAL'], ['creditDebt', 'credit_debt', 'REAL']]
     };
 
     function sqlType(t) { return t === 'TEXT' ? 'TEXT' : (t === 'REAL' ? 'REAL' : 'INTEGER'); }
@@ -355,6 +363,25 @@ function getCapPlugin(name) {
       out.subscriptions.forEach(sub => { sub.active = sub.active !== false; sub.termMonths = Number(sub.termMonths) || 0; sub.note = sub.note || ''; });
       out.incomes.forEach(inc => { inc.accountId = inc.accountId || ''; inc.fixedId = inc.fixedId || ''; });
       out.fixedIncomes.forEach(f => { f.active = f.active !== false; f.lastGenMonth = f.lastGenMonth || ''; });
+      out.savings.forEach(sv => {
+        sv.kind = sv.kind || 'recurring'; // 'recurring' | 'deposit'
+        sv.freq = sv.freq || 'month';     // 'month' | 'year' (cho recurring)
+        sv.termUnit = sv.termUnit || (sv.freq === 'year' ? 'year' : 'month');
+        sv.termValue = Number(sv.termValue) || (sv.termUnit === 'year' ? Math.max(1, Math.round((Number(sv.termMonths) || 12) / 12)) : (Number(sv.termMonths) || 12));
+        sv.principal = Number(sv.principal) || 0;
+        sv.interestRate = Number(sv.interestRate) || 0;
+        sv.rateUnit = sv.rateUnit || 'year';
+        sv.calcMethod = sv.calcMethod || 'simple'; // 'simple' | 'compound'
+        sv.settled = !!sv.settled;
+        sv.settledDate = sv.settledDate || '';
+        sv.settledAmount = Number(sv.settledAmount) || 0;
+        sv.accountId = sv.accountId || '';
+      });
+      out.snapshots.forEach(sn => {
+        sn.total = Number(sn.total) || 0;
+        if (sn.creditDebt === undefined || sn.creditDebt === null) sn.creditDebt = 0;
+        else sn.creditDebt = Number(sn.creditDebt) || 0;
+      });
       out.installments = out.installments.map(i => {
         const x = { ...i };
         if (!x.kind) {
@@ -391,7 +418,20 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           for (const alter of [
             'ALTER TABLE "installments" ADD COLUMN "account_id" TEXT;',
             'ALTER TABLE "incomes" ADD COLUMN "account_id" TEXT;',
-            'ALTER TABLE "incomes" ADD COLUMN "fixed_id" TEXT;'
+            'ALTER TABLE "incomes" ADD COLUMN "fixed_id" TEXT;',
+            'ALTER TABLE "snapshots" ADD COLUMN "credit_debt" REAL;',
+            'ALTER TABLE "savings" ADD COLUMN "kind" TEXT;',
+            'ALTER TABLE "savings" ADD COLUMN "freq" TEXT;',
+            'ALTER TABLE "savings" ADD COLUMN "term_unit" TEXT;',
+            'ALTER TABLE "savings" ADD COLUMN "term_value" INTEGER;',
+            'ALTER TABLE "savings" ADD COLUMN "principal" REAL;',
+            'ALTER TABLE "savings" ADD COLUMN "interest_rate" REAL;',
+            'ALTER TABLE "savings" ADD COLUMN "rate_unit" TEXT;',
+            'ALTER TABLE "savings" ADD COLUMN "calc_method" TEXT;',
+            'ALTER TABLE "savings" ADD COLUMN "settled" INTEGER;',
+            'ALTER TABLE "savings" ADD COLUMN "settled_date" TEXT;',
+            'ALTER TABLE "savings" ADD COLUMN "settled_amount" REAL;',
+            'ALTER TABLE "savings" ADD COLUMN "account_id" TEXT;'
           ]) {
             try { await p.execute({ database: DB_NAME, statements: alter, transaction: false }); } catch (e) { /* cột đã tồn tại */ }
           }
@@ -616,16 +656,32 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
     }
 
-    // Tổng tài sản = tổng tiền đang có (không tính hạn mức/dư nợ thẻ Credit)
+    // Tổng tiền đang có (không tính thẻ Credit)
     function totalAssetsNow() {
       return state.accounts.filter(a => a.type !== 'Credit').reduce((s, a) => s + (Number(a.balance) || 0), 0);
     }
 
-    function recordAssetSnapshot() {
-      state.snapshots.push({ id: uid('snap'), at: nowStamp(), total: totalAssetsNow() });
+    // Tổng dư nợ thẻ Credit hiện tại
+    function totalCreditDebtNow() {
+      return state.accounts.filter(a => a.type === 'Credit').reduce((s, a) => s + (Number(a.used) || 0), 0);
     }
 
-    // Lần đầu (chưa có mốc nào): lấy tổng tài sản hiện tại làm mốc gốc
+    // Vị thế tiền ròng (LiquidNet = Tiền đang có - Dư nợ Credit) của 1 snapshot
+    function snapLiquidNet(sn) {
+      if (!sn) return 0;
+      return (Number(sn.total) || 0) - (Number(sn.creditDebt) || 0);
+    }
+
+    function recordAssetSnapshot() {
+      state.snapshots.push({
+        id: uid('snap'),
+        at: nowStamp(),
+        total: totalAssetsNow(),
+        creditDebt: totalCreditDebtNow()
+      });
+    }
+
+    // Lần đầu (chưa có mốc nào): lấy vị thế tiền ròng hiện tại làm mốc gốc
     function ensureAssetBaseline() {
       if (!state.snapshots.length && state.accounts.length) {
         recordAssetSnapshot();
@@ -633,8 +689,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       }
     }
 
-    // Net tháng = mốc cuối cùng trong tháng − mốc chốt cuối cùng của tháng trước gần nhất
-    // (Nếu chưa có dữ liệu tháng trước nhưng tháng này có >= 2 mốc thì so với mốc đầu tiên trong tháng)
+    // Tổng kết tháng dựa trên LiquidNet (Cash - Credit) để suy ra Chi tiêu phát sinh
     function monthSummary(monthKey) {
       const snaps = [...state.snapshots].sort((a, b) => a.at.localeCompare(b.at));
       const inMonth = snaps.filter(s => s.at.slice(0, 7) === monthKey);
@@ -650,17 +705,101 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         }
       }
 
-      const net = last && prev ? last.total - prev.total : null;
+      const lastNet = last ? snapLiquidNet(last) : null;
+      const prevNet = prev ? snapLiquidNet(prev) : null;
+      const net = (lastNet !== null && prevNet !== null) ? (lastNet - prevNet) : null;
+
       const items = state.installments.filter(i => i.dueDate.slice(0, 7) === monthKey);
       const sum = l => l.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+      const paid = sum(items.filter(i => i.paid));
+
+      // Thu nhập đã nhận trong tháng
+      const receivedIncome = state.incomes
+        .filter(i => i.received && i.date && i.date.slice(0, 7) === monthKey)
+        .reduce((s, i) => s + (Number(i.amount) || 0), 0);
+
+      // Suy ra chi tiêu phát sinh: (L_đầu + Thu_nhận - Chi_cố_định) - L_cuối
+      // Nếu > 0: chi tiêu cho các khoản khác; nếu < 0: thu nhập ngoài ghi chép
+      const otherExpense = (net !== null) ? (receivedIncome - paid - net) : null;
+
       return {
-        monthKey, last, prev, net,
-        paid: sum(items.filter(i => i.paid)),
+        monthKey, last, prev, lastNet, prevNet, net,
+        receivedIncome,
+        otherExpense,
+        paid,
         total: sum(items),
         unpaid: sum(items.filter(i => !i.paid)),
         count: items.length,
         paidCount: items.filter(i => i.paid).length
       };
+    }
+
+    // Chốt số dư nhanh toàn bộ tài khoản & thẻ Credit trong 1 lần
+    function openReconcileModal() {
+      const cashAccs = state.accounts.filter(a => a.type !== 'Credit');
+      const creditAccs = state.accounts.filter(a => a.type === 'Credit');
+      const inp = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-right focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+      openModal('Chốt số dư tài khoản', `
+        <form onsubmit="saveReconcile(event)" class="space-y-4">
+          <p class="text-xs text-slate-500 leading-relaxed">Cập nhật số dư thực tế hiện có và dư nợ thẻ Credit để app tự động tính <b>Tiền net tháng</b> và <b>Chi tiêu phát sinh</b>.</p>
+          ${cashAccs.length ? `
+          <div class="space-y-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tiền đang có</p>
+            ${cashAccs.map(acc => `
+              <div class="flex items-center justify-between gap-3 bg-slate-50 p-2.5 rounded-xl">
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(acc.name)}</p>
+                  <p class="text-[10px] text-slate-400">${acc.type}</p>
+                </div>
+                <div class="w-36 shrink-0">
+                  <input type="number" step="any" data-reconcile-cash="${acc.id}" value="${acc.balance}" class="${inp}" />
+                </div>
+              </div>
+            `).join('')}
+          </div>` : ''}
+          ${creditAccs.length ? `
+          <div class="space-y-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-rose-500">Dư nợ thẻ Credit (đã quẹt)</p>
+            ${creditAccs.map(acc => `
+              <div class="flex items-center justify-between gap-3 bg-rose-50/50 p-2.5 rounded-xl">
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-bold text-slate-800 truncate">💳 ${escapeHtml(acc.name)}</p>
+                  <p class="text-[10px] text-slate-400">Hạn mức: ${formatVND(acc.limit)}</p>
+                </div>
+                <div class="w-36 shrink-0">
+                  <input type="number" min="0" step="any" data-reconcile-credit="${acc.id}" value="${acc.used}" class="${inp}" />
+                </div>
+              </div>
+            `).join('')}
+          </div>` : ''}
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-sm transition">Lưu & Chốt sổ tháng</button>
+        </form>
+      `);
+    }
+
+    function saveReconcile(e) {
+      e.preventDefault();
+      const updatedAt = getNowDisplayStr();
+      document.querySelectorAll('[data-reconcile-cash]').forEach(el => {
+        const acc = state.accounts.find(a => a.id === el.dataset.reconcileCash);
+        if (acc) {
+          acc.balance = Number(el.value) || 0;
+          acc.updatedAt = updatedAt;
+        }
+      });
+      document.querySelectorAll('[data-reconcile-credit]').forEach(el => {
+        const acc = state.accounts.find(a => a.id === el.dataset.reconcileCredit);
+        if (acc) {
+          acc.used = Math.max(0, Number(el.value) || 0);
+          acc.updatedAt = updatedAt;
+        }
+      });
+      recordAssetSnapshot();
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã chốt số dư & cập nhật tổng kết tháng');
     }
 
     function shiftDashboardMonth(delta) {
@@ -705,21 +844,26 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       // 5. Tiền Net khả dụng tháng này
       const netAvailableThisMonth = totalCash - totalCreditDebt - unpaidDueThisMonth;
 
-      // 6. Tài sản ròng (Net Worth)
-      const netWorth = totalCash - totalCreditDebt - totalLongTermDebt;
+      // 6. Sổ tiết kiệm có kỳ hạn (đang gửi, chưa tất toán)
+      const activeDepositsPrincipal = state.savings
+        .filter(sv => sv.kind === 'deposit' && !sv.settled)
+        .reduce((s, sv) => s + (Number(sv.principal) || 0), 0);
 
-      // 7. Thu nhập tháng này
+      // 7. Tài sản ròng (Net Worth) = Tiền đang có + Sổ tiết kiệm đang gửi - Nợ Credit - Nợ dài hạn
+      const netWorth = totalCash + activeDepositsPrincipal - totalCreditDebt - totalLongTermDebt;
+
+      // 8. Thu nhập tháng này
       const monthIncomes = state.incomes.filter(inc => inc.date && inc.date.slice(0, 7) === curMonth);
       const totalIncomeThisMonth = monthIncomes.reduce((s, i) => s + (Number(i.amount) || 0), 0);
       const receivedIncomeThisMonth = monthIncomes.filter(i => i.received).reduce((s, i) => s + (Number(i.amount) || 0), 0);
       const pendingIncomeThisMonth = totalIncomeThisMonth - receivedIncomeThisMonth;
       const projectedSurplus = totalIncomeThisMonth - totalOutThisMonth;
 
-      // 8. Subscription & tiết kiệm
+      // 9. Subscription & tiết kiệm
       const monthlySubTotal = state.subscriptions.filter(s => s.active).reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const savingItems = state.installments.filter(i => i.kind === 'saving');
-      const savedTotal = sumAmt(savingItems.filter(i => i.paid));
-      const savingPlanTotal = sumAmt(savingItems);
+      const savedTotal = sumAmt(savingItems.filter(i => i.paid)) + activeDepositsPrincipal;
+      const savingPlanTotal = sumAmt(savingItems) + activeDepositsPrincipal;
 
       return {
         curMonth,
@@ -866,29 +1010,50 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           </div>
         </section>
 
-        <!-- Tổng kết tháng: Net (so với mốc chốt tháng trước) & đã chi tiêu -->
-        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-          <div class="flex items-center justify-between mb-3">
+        <!-- Tổng kết tháng: Net (LiquidNet = Cash - Credit) & Suy ra Chi tiêu phát sinh -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+          <div class="flex items-center justify-between">
             <button onclick="shiftDashboardMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold active:scale-90 transition" aria-label="Tháng trước">‹</button>
             <h2 class="text-sm font-bold text-slate-800">📆 Tổng kết ${formatMonthVN(ms.monthKey)}</h2>
             <button onclick="shiftDashboardMonth(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold active:scale-90 transition" aria-label="Tháng sau">›</button>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div class="bg-slate-50 rounded-xl p-3">
-              <p class="text-[11px] font-medium text-slate-500">Tiền net tháng</p>
+              <p class="text-[11px] font-medium text-slate-500">Biến động tiền ròng</p>
               ${ms.net === null
                 ? `<p class="text-base font-extrabold text-slate-400 mt-1">—</p>
-                   <p class="text-[10px] text-slate-400 mt-0.5">${ms.last ? 'Chưa có mốc trước để so sánh' : 'Chưa cập nhật tài sản trong tháng này'}</p>`
+                   <p class="text-[10px] text-slate-400 mt-0.5">${ms.last ? 'Chưa có mốc trước để so sánh' : 'Bấm Chốt số dư để tính'}</p>`
                 : `<p class="text-base font-extrabold mt-1 ${ms.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${ms.net >= 0 ? '+' : '−'} ${formatVND(Math.abs(ms.net))}</p>
-                   <p class="text-[10px] text-slate-400 mt-0.5">${formatVND(ms.prev.total)} (${msDate(ms.prev)}) → ${formatVND(ms.last.total)} (${msDate(ms.last)})</p>`}
+                   <p class="text-[10px] text-slate-400 mt-0.5">${formatVND(ms.prevNet)} (${msDate(ms.prev)}) → ${formatVND(ms.lastNet)} (${msDate(ms.last)})</p>`}
             </div>
             <div class="bg-slate-50 rounded-xl p-3">
-              <p class="text-[11px] font-medium text-slate-500">Đã chi tiêu</p>
+              <p class="text-[11px] font-medium text-slate-500">Chi cố định đã trả</p>
               <p class="text-base font-extrabold text-rose-600 mt-1">${formatVND(ms.paid)}</p>
-              <p class="text-[10px] text-slate-400 mt-0.5">${ms.paidCount}/${ms.count} khoản • Phải đóng: ${formatVND(ms.total)}</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">${ms.paidCount}/${ms.count} khoản • Kế hoạch: ${formatVND(ms.total)}</p>
             </div>
           </div>
-          <p class="text-[10px] text-slate-400 mt-2.5">Net = tổng tiền đang có cuối tháng này − mốc chốt cuối tháng trước (hoặc mốc đầu tháng nếu mới bắt đầu). Chi tiêu = các khoản trong Lịch trả đã đánh dấu trả.</p>
+
+          ${ms.otherExpense !== null ? `
+          <div class="rounded-xl p-3 ${ms.otherExpense >= 0 ? 'bg-amber-50/70 border border-amber-100' : 'bg-emerald-50/70 border border-emerald-100'}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold ${ms.otherExpense >= 0 ? 'text-amber-800' : 'text-emerald-800'}">
+                ${ms.otherExpense >= 0 ? '🧾 Chi tiêu phát sinh (khoản khác)' : '✨ Thu nhập ngoài ghi chép'}
+              </span>
+              <span class="text-sm font-extrabold ${ms.otherExpense >= 0 ? 'text-amber-700' : 'text-emerald-700'}">
+                ${ms.otherExpense >= 0 ? formatVND(ms.otherExpense) : '+ ' + formatVND(Math.abs(ms.otherExpense))}
+              </span>
+            </div>
+            <p class="text-[10px] text-slate-500 mt-1">
+              Thu đã nhận (${formatVND(ms.receivedIncome)}) − Chi cố định (${formatVND(ms.paid)}) − Biến động tiền ròng (${ms.net >= 0 ? '+' : '−'}${formatVND(Math.abs(ms.net))})
+            </p>
+          </div>` : ''}
+
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <p class="text-[10px] text-slate-400 flex-1">Tính theo (Tiền đang có − Nợ Credit) để không sót giao dịch quẹt thẻ.</p>
+            <button onclick="openReconcileModal()" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold active:scale-95 transition">
+              ⚖️ Chốt số dư
+            </button>
+          </div>
         </section>
 
         <!-- 6 KPI Cards Grid -->
@@ -1899,7 +2064,11 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       if (inst.kind === 'sub') {
         return `🔁 ${name}${inst.totalPeriods ? ` (${inst.periodNumber}/${inst.totalPeriods})` : ''}`;
       }
-      if (inst.kind === 'saving') return `🐷 Kỳ ${inst.periodNumber}/${inst.totalPeriods} - ${name}`;
+      if (inst.kind === 'saving') {
+        const sv = state.savings.find(s => s.id === inst.sourceId);
+        const unit = sv && sv.freq === 'year' ? 'Năm' : 'Kỳ';
+        return `🐷 ${unit} ${inst.periodNumber}/${inst.totalPeriods} - ${name}`;
+      }
       return `Kỳ ${inst.periodNumber}/${inst.totalPeriods} - ${name}`;
     }
 
@@ -2139,21 +2308,50 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     }
 
     // =========================================================================
-    // TIẾT KIỆM
+    // TIẾT KIỆM (Tích lũy theo tháng/năm & Sổ tiết kiệm có kỳ hạn + lãi suất)
     // =========================================================================
     function savingPlan(mode, amount, term) {
       const n = Math.max(1, parseInt(term, 10) || 1);
       const a = Number(amount) || 0;
       if (mode === 'target') {
-        const monthly = Math.round(a / n);
-        return { monthly, last: Math.round(a) - monthly * (n - 1), total: Math.round(a), n };
+        const perPeriod = Math.round(a / n);
+        return { monthly: perPeriod, last: Math.round(a) - perPeriod * (n - 1), total: Math.round(a), n };
       }
-      const monthly = Math.round(a);
-      return { monthly, last: monthly, total: monthly * n, n };
+      const perPeriod = Math.round(a);
+      return { monthly: perPeriod, last: perPeriod, total: perPeriod * n, n };
+    }
+
+    // Tính lãi sổ tiết kiệm có kỳ hạn (tận dụng kiểu chọn lãi suất như tab Vay)
+    function calculateTermDeposit(principal, rateInput, rateUnit, termValue, termUnit, calcMethod) {
+      const P = Math.max(0, Number(principal) || 0);
+      const rIn = Math.max(0, Number(rateInput) || 0);
+      const rYear = rateUnit === 'month' ? rIn * 12 : rIn;
+      const tVal = Math.max(1, parseInt(termValue, 10) || 1);
+      const termMonths = termUnit === 'year' ? tVal * 12 : tVal;
+
+      let total = P;
+      if (rYear > 0) {
+        if (calcMethod === 'compound') {
+          if (termUnit === 'year') {
+            total = P * Math.pow(1 + rYear / 100, tVal);
+          } else {
+            total = P * Math.pow(1 + (rYear / 100) / 12, termMonths);
+          }
+        } else {
+          // Lãi đơn (nhận lãi cuối kỳ)
+          total = P + P * (rYear / 100) * (termMonths / 12);
+        }
+      }
+      const totalRounded = Math.round(total);
+      const interest = Math.max(0, totalRounded - Math.round(P));
+      return { principal: Math.round(P), interest, total: totalRounded, termMonths };
     }
 
     function generateSavingInstallments(sv) {
-      const plan = savingPlan(sv.mode, sv.mode === 'target' ? sv.targetAmount : sv.monthlyAmount, sv.termMonths);
+      if (sv.kind === 'deposit') return [];
+      const stepMonths = sv.freq === 'year' ? 12 : 1;
+      const periods = sv.termValue || sv.termMonths || 1;
+      const plan = savingPlan(sv.mode, sv.mode === 'target' ? sv.targetAmount : sv.monthlyAmount, periods);
       const items = [];
       for (let i = 1; i <= plan.n; i++) {
         items.push({
@@ -2163,7 +2361,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           name: sv.name,
           periodNumber: i,
           totalPeriods: plan.n,
-          dueDate: addMonths(sv.startDate, i - 1),
+          dueDate: addMonths(sv.startDate, (i - 1) * stepMonths),
           amount: i === plan.n ? plan.last : plan.monthly,
           paid: false,
           accountId: ''
@@ -2175,10 +2373,64 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     function renderSavings() {
       const all = state.installments.filter(i => i.kind === 'saving');
       const sumAmt = l => l.reduce((s, i) => s + (Number(i.amount) || 0), 0);
-      const savedTotal = sumAmt(all.filter(i => i.paid));
-      const planTotal = sumAmt(all);
+      const activeDeposits = state.savings.filter(sv => sv.kind === 'deposit' && !sv.settled);
+      const depositPrincipalTotal = activeDeposits.reduce((s, sv) => s + (Number(sv.principal) || 0), 0);
+      const savedTotal = sumAmt(all.filter(i => i.paid)) + depositPrincipalTotal;
+      const planTotal = sumAmt(all) + depositPrincipalTotal;
 
       const cards = state.savings.map(sv => {
+        // --- Sổ tiết kiệm có kỳ hạn (gửi 1 lần) ---
+        if (sv.kind === 'deposit') {
+          const calc = calculateTermDeposit(sv.principal, sv.interestRate, sv.rateUnit, sv.termValue, sv.termUnit, sv.calcMethod);
+          const maturityDate = addMonths(sv.startDate, calc.termMonths);
+          const diffDays = daysFromToday(maturityDate);
+          const isMatured = !sv.settled && diffDays <= 0;
+          const statusText = sv.settled ? 'Đã tất toán' : (isMatured ? 'Đến hạn tất toán' : `Còn ${diffDays} ngày`);
+          const statusCls = sv.settled ? 'bg-slate-100 text-slate-600' : (isMatured ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700');
+          const unitLabel = sv.termUnit === 'year' ? 'năm' : 'tháng';
+          const rateLabel = `${sv.interestRate}%/${sv.rateUnit === 'month' ? 'tháng' : 'năm'} • ${sv.calcMethod === 'compound' ? 'Lãi kép' : 'Lãi đơn'}`;
+
+          return `
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3 ${sv.settled ? 'opacity-75' : ''}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-sm font-bold text-slate-900">🏛️ ${escapeHtml(sv.name)}</h3>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${statusCls}">${statusText}</span>
+                  </div>
+                  <p class="text-xs text-slate-400 mt-0.5">Sổ kỳ hạn ${sv.termValue} ${unitLabel} • ${rateLabel}</p>
+                </div>
+                <button onclick="confirmDeleteSource('saving', '${sv.id}')" class="text-xs font-semibold text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">Xóa</button>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2.5 text-center">
+                <div>
+                  <p class="text-[10px] text-slate-400">Tiền gốc</p>
+                  <p class="text-xs font-bold text-slate-800 mt-0.5">${formatVND(calc.principal)}</p>
+                </div>
+                <div>
+                  <p class="text-[10px] text-slate-400">${sv.settled ? 'Thực nhận' : 'Lãi dự kiến'}</p>
+                  <p class="text-xs font-bold text-emerald-600 mt-0.5">${sv.settled ? formatVND(sv.settledAmount) : '+ ' + formatVND(calc.interest)}</p>
+                </div>
+                <div>
+                  <p class="text-[10px] text-slate-400">${sv.settled ? 'Ngày tất toán' : 'Đáo hạn'}</p>
+                  <p class="text-xs font-bold text-slate-800 mt-0.5">${formatDateVN(sv.settled ? sv.settledDate : maturityDate)}</p>
+                </div>
+              </div>
+
+              ${sv.settled ? '' : `
+              <div class="flex items-center justify-between text-xs px-1">
+                <span class="text-slate-500">Tổng dự kiến khi đáo hạn:</span>
+                <span class="font-extrabold text-emerald-700">${formatVND(calc.total)}</span>
+              </div>
+              <button onclick="openSettleSavingModal('${sv.id}')" class="w-full py-2 rounded-xl ${isMatured ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} text-xs font-semibold transition">
+                Tất toán sổ & nhận về ví →
+              </button>`}
+            </div>
+          `;
+        }
+
+        // --- Tích lũy định kỳ (theo tháng hoặc theo năm) ---
         const items = all.filter(i => i.sourceId === sv.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
         const paidItems = items.filter(i => i.paid);
         const saved = sumAmt(paidItems);
@@ -2188,6 +2440,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         const isDone = items.length > 0 && paidItems.length === items.length;
         const next = items.find(i => !i.paid);
         const endDate = items.length ? items[items.length - 1].dueDate : sv.startDate;
+        const isYearly = sv.freq === 'year';
 
         return `
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
@@ -2195,16 +2448,16 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
                   <h3 class="text-sm font-bold text-slate-900">🐷 ${escapeHtml(sv.name)}</h3>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}">${isDone ? 'Hoàn thành' : 'Đang gửi'}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}">${isDone ? 'Hoàn thành' : (isYearly ? 'Theo năm' : 'Theo tháng')}</span>
                 </div>
-                <p class="text-xs text-slate-400 mt-0.5">${formatVND(items[0] ? items[0].amount : 0)}/tháng • ${items.length} tháng • Mục tiêu ${formatVND(total)}</p>
+                <p class="text-xs text-slate-400 mt-0.5">${formatVND(items[0] ? items[0].amount : 0)}/${isYearly ? 'năm' : 'tháng'} • ${items.length} ${isYearly ? 'năm' : 'tháng'} • Mục tiêu ${formatVND(total)}</p>
               </div>
               <button onclick="confirmDeleteSource('saving', '${sv.id}')" class="text-xs font-semibold text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">Xóa</button>
             </div>
 
             <div>
               <div class="flex justify-between text-xs mb-1">
-                <span class="font-medium text-slate-600">Đã gửi: <b>${paidItems.length}/${items.length}</b> kỳ</span>
+                <span class="font-medium text-slate-600">Đã gửi: <b>${paidItems.length}/${items.length}</b> ${isYearly ? 'năm' : 'kỳ'}</span>
                 <span class="font-bold text-emerald-600">${pct}%</span>
               </div>
               <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
@@ -2227,7 +2480,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
               </div>
             </div>
 
-            <button onclick="viewSourceSchedule('${sv.id}', 'saving')" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Xem lịch gửi từng tháng →</button>
+            <button onclick="viewSourceSchedule('${sv.id}', 'saving')" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Xem lịch gửi ${isYearly ? 'từng năm' : 'từng tháng'} →</button>
           </div>
         `;
       }).join('');
@@ -2235,7 +2488,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       return `
         <div class="flex items-center justify-between">
           <div>
-            <p class="text-xs text-slate-500">Đã tiết kiệm</p>
+            <p class="text-xs text-slate-500">Đã tiết kiệm (gồm sổ đang gửi)</p>
             <p class="text-xl font-extrabold text-emerald-600">${formatVND(savedTotal)}</p>
             <p class="text-[11px] text-slate-400">Tổng kế hoạch: ${formatVND(planTotal)}</p>
           </div>
@@ -2244,92 +2497,297 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           </button>
         </div>
         <div class="space-y-3">
-          ${state.savings.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-400">Chưa có khoản tiết kiệm nào. Thêm quỹ khẩn cấp, mua xe, du lịch... để tự động chia kỳ gửi theo tháng.</div>` : cards}
+          ${state.savings.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-400">Chưa có khoản tiết kiệm nào. Thêm tích lũy theo tháng/năm hoặc sổ tiết kiệm có kỳ hạn hưởng lãi suất.</div>` : cards}
         </div>
       `;
     }
 
     function openSavingModal() {
       const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+      const accOptions = buildAccountOptions(false);
+
       openModal('Thêm khoản tiết kiệm', `
         <form onsubmit="saveSaving(event)" class="space-y-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên khoản tiết kiệm</label>
-            <input id="sv-name" type="text" required placeholder="VD: Quỹ khẩn cấp, Mua xe, Du lịch..." class="${inp}" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Cách nhập</label>
-            <select id="sv-mode" onchange="updateSavingPreview()" class="${inp} bg-white">
-              <option value="monthly">Theo số tiền gửi mỗi tháng</option>
-              <option value="target">Theo số tiền mục tiêu</option>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Loại tiết kiệm</label>
+            <select id="sv-kind" onchange="updateSavingPreview()" class="${inp} bg-white">
+              <option value="recurring-month">🐷 Tích lũy định kỳ theo tháng</option>
+              <option value="recurring-year">📅 Tích lũy định kỳ theo năm</option>
+              <option value="deposit">🏛️ Sổ tiết kiệm có kỳ hạn (gửi 1 lần)</option>
             </select>
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên khoản tiết kiệm</label>
+            <input id="sv-name" type="text" required placeholder="VD: Quỹ khẩn cấp, Sổ Vietcombank 12 tháng..." class="${inp}" />
+          </div>
+
+          <!-- Fields cho Tích lũy định kỳ (tháng / năm) -->
+          <div id="sv-recurring-wrap" class="space-y-3">
             <div>
-              <label id="sv-amount-label" class="block text-xs font-semibold text-slate-600 mb-1">Số tiền mỗi tháng (VND)</label>
-              <input id="sv-amount" type="number" required min="1" step="any" oninput="updateSavingPreview()" placeholder="2000000" class="${inp}" />
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Cách nhập</label>
+              <select id="sv-mode" onchange="updateSavingPreview()" class="${inp} bg-white">
+                <option value="monthly">Theo số tiền gửi mỗi kỳ</option>
+                <option value="target">Theo số tiền mục tiêu</option>
+              </select>
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Số tháng</label>
-              <input id="sv-term" type="number" required min="1" max="240" value="12" oninput="updateSavingPreview()" class="${inp}" />
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label id="sv-amount-label" class="block text-xs font-semibold text-slate-600 mb-1">Số tiền mỗi tháng (VND)</label>
+                <input id="sv-amount" type="number" min="1" step="any" oninput="updateSavingPreview()" placeholder="2000000" class="${inp}" />
+              </div>
+              <div>
+                <label id="sv-term-label" class="block text-xs font-semibold text-slate-600 mb-1">Số tháng</label>
+                <input id="sv-term" type="number" min="1" max="240" value="12" oninput="updateSavingPreview()" class="${inp}" />
+              </div>
             </div>
           </div>
+
+          <!-- Fields cho Sổ tiết kiệm có kỳ hạn -->
+          <div id="sv-deposit-wrap" class="space-y-3 hidden">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền gửi gốc (VND)</label>
+              <input id="sv-principal" type="number" min="1" step="any" oninput="updateSavingPreview()" placeholder="50000000" class="${inp}" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Kỳ hạn</label>
+                <input id="sv-dep-term" type="number" min="1" max="360" value="12" oninput="updateSavingPreview()" class="${inp}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Đơn vị kỳ hạn</label>
+                <select id="sv-dep-term-unit" onchange="updateSavingPreview()" class="${inp} bg-white">
+                  <option value="month">Tháng</option>
+                  <option value="year">Năm</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Đơn vị lãi suất</label>
+                <select id="sv-rate-unit" onchange="updateSavingPreview()" class="${inp} bg-white">
+                  <option value="year">Theo năm (%/năm)</option>
+                  <option value="month">Theo tháng (%/tháng)</option>
+                </select>
+              </div>
+              <div>
+                <label id="sv-rate-label" class="block text-xs font-semibold text-slate-600 mb-1">Lãi suất (%/năm)</label>
+                <input id="sv-rate" type="number" min="0" step="any" value="5.5" oninput="updateSavingPreview()" class="${inp}" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kiểu tính lãi</label>
+              <select id="sv-calc-method" onchange="updateSavingPreview()" class="${inp} bg-white">
+                <option value="simple">Lãi đơn (nhận lãi cuối kỳ)</option>
+                <option value="compound">Lãi kép (tái tục nhập gốc)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Trừ tiền gốc từ tài khoản</label>
+              <select id="sv-source-account" class="${inp} bg-white">
+                <option value="">Không trừ số dư (nhập sổ đã gửi trước đó)</option>
+                ${accOptions}
+              </select>
+            </div>
+          </div>
+
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày gửi kỳ 1</label>
+            <label id="sv-start-label" class="block text-xs font-semibold text-slate-600 mb-1">Ngày gửi kỳ 1</label>
             <input id="sv-start" type="date" required value="${getTodayStr()}" oninput="updateSavingPreview()" class="${inp}" />
           </div>
 
+          <!-- Live Preview -->
           <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-xs space-y-1">
             <div class="flex justify-between">
-              <span class="text-emerald-700">Gửi mỗi tháng:</span>
-              <span id="sv-preview-monthly" class="font-extrabold text-emerald-900">0 ₫</span>
+              <span id="sv-preview-row1-label" class="text-emerald-700">Gửi mỗi tháng:</span>
+              <span id="sv-preview-row1-val" class="font-extrabold text-emerald-900">0 ₫</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-emerald-700">Tổng sau khi hoàn thành:</span>
-              <span id="sv-preview-total" class="font-bold text-emerald-900">0 ₫</span>
+              <span id="sv-preview-row2-label" class="text-emerald-700">Tổng sau khi hoàn thành:</span>
+              <span id="sv-preview-row2-val" class="font-bold text-emerald-900">0 ₫</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-emerald-700">Kỳ cuối:</span>
-              <span id="sv-preview-end" class="font-bold text-emerald-900">—</span>
+              <span id="sv-preview-row3-label" class="text-emerald-700">Kỳ cuối:</span>
+              <span id="sv-preview-row3-val" class="font-bold text-emerald-900">—</span>
             </div>
           </div>
 
-          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-sm transition">Lưu & Chia kỳ theo tháng</button>
+          <button id="sv-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-sm transition">Lưu & Chia kỳ</button>
         </form>
       `);
+      updateSavingPreview();
     }
 
     function updateSavingPreview() {
-      const mode = document.getElementById('sv-mode').value;
-      document.getElementById('sv-amount-label').textContent = mode === 'target' ? 'Số tiền mục tiêu (VND)' : 'Số tiền mỗi tháng (VND)';
-      const plan = savingPlan(mode, document.getElementById('sv-amount').value, document.getElementById('sv-term').value);
+      const kindSel = document.getElementById('sv-kind').value;
+      const isDeposit = kindSel === 'deposit';
+      const isYearly = kindSel === 'recurring-year';
       const start = document.getElementById('sv-start').value || getTodayStr();
-      document.getElementById('sv-preview-monthly').textContent = formatVND(plan.monthly);
-      document.getElementById('sv-preview-total').textContent = formatVND(plan.total);
-      document.getElementById('sv-preview-end').textContent = formatDateVN(addMonths(start, plan.n - 1));
+
+      document.getElementById('sv-recurring-wrap').classList.toggle('hidden', isDeposit);
+      document.getElementById('sv-deposit-wrap').classList.toggle('hidden', !isDeposit);
+      document.getElementById('sv-start-label').textContent = isDeposit ? 'Ngày mở sổ' : 'Ngày gửi kỳ 1';
+      document.getElementById('sv-submit-btn').textContent = isDeposit ? 'Lưu sổ tiết kiệm' : (isYearly ? 'Lưu & Chia kỳ theo năm' : 'Lưu & Chia kỳ theo tháng');
+
+      if (isDeposit) {
+        const rateUnit = document.getElementById('sv-rate-unit').value;
+        document.getElementById('sv-rate-label').textContent = rateUnit === 'month' ? 'Lãi suất (%/tháng)' : 'Lãi suất (%/năm)';
+        const calc = calculateTermDeposit(
+          document.getElementById('sv-principal').value,
+          document.getElementById('sv-rate').value,
+          rateUnit,
+          document.getElementById('sv-dep-term').value,
+          document.getElementById('sv-dep-term-unit').value,
+          document.getElementById('sv-calc-method').value
+        );
+        document.getElementById('sv-preview-row1-label').textContent = 'Tiền lãi dự kiến:';
+        document.getElementById('sv-preview-row1-val').textContent = '+ ' + formatVND(calc.interest);
+        document.getElementById('sv-preview-row2-label').textContent = 'Tổng nhận khi đáo hạn:';
+        document.getElementById('sv-preview-row2-val').textContent = formatVND(calc.total);
+        document.getElementById('sv-preview-row3-label').textContent = 'Ngày đáo hạn:';
+        document.getElementById('sv-preview-row3-val').textContent = formatDateVN(addMonths(start, calc.termMonths));
+        return;
+      }
+
+      const mode = document.getElementById('sv-mode').value;
+      const unitWord = isYearly ? 'năm' : 'tháng';
+      document.getElementById('sv-amount-label').textContent = mode === 'target' ? 'Số tiền mục tiêu (VND)' : `Số tiền mỗi ${unitWord} (VND)`;
+      document.getElementById('sv-term-label').textContent = isYearly ? 'Số năm' : 'Số tháng';
+      const plan = savingPlan(mode, document.getElementById('sv-amount').value, document.getElementById('sv-term').value);
+      const stepMonths = isYearly ? 12 : 1;
+
+      document.getElementById('sv-preview-row1-label').textContent = `Gửi mỗi ${unitWord}:`;
+      document.getElementById('sv-preview-row1-val').textContent = formatVND(plan.monthly);
+      document.getElementById('sv-preview-row2-label').textContent = 'Tổng sau khi hoàn thành:';
+      document.getElementById('sv-preview-row2-val').textContent = formatVND(plan.total);
+      document.getElementById('sv-preview-row3-label').textContent = 'Kỳ cuối:';
+      document.getElementById('sv-preview-row3-val').textContent = formatDateVN(addMonths(start, (plan.n - 1) * stepMonths));
     }
 
     function saveSaving(e) {
       e.preventDefault();
+      const kindSel = document.getElementById('sv-kind').value;
+      const name = document.getElementById('sv-name').value.trim();
+      const startDate = document.getElementById('sv-start').value;
+
+      if (kindSel === 'deposit') {
+        const principal = Number(document.getElementById('sv-principal').value) || 0;
+        if (principal <= 0) { showToast('Vui lòng nhập số tiền gửi gốc'); return; }
+        const termValue = Math.max(1, parseInt(document.getElementById('sv-dep-term').value, 10) || 1);
+        const termUnit = document.getElementById('sv-dep-term-unit').value;
+        const rateUnit = document.getElementById('sv-rate-unit').value;
+        const interestRate = Number(document.getElementById('sv-rate').value) || 0;
+        const calcMethod = document.getElementById('sv-calc-method').value;
+        const accountId = document.getElementById('sv-source-account').value;
+        const calc = calculateTermDeposit(principal, interestRate, rateUnit, termValue, termUnit, calcMethod);
+
+        const sv = {
+          id: uid('sv'),
+          name,
+          kind: 'deposit',
+          freq: termUnit,
+          mode: 'deposit',
+          monthlyAmount: 0,
+          targetAmount: calc.total,
+          termMonths: calc.termMonths,
+          termUnit,
+          termValue,
+          startDate,
+          principal: calc.principal,
+          interestRate,
+          rateUnit,
+          calcMethod,
+          settled: false,
+          settledDate: '',
+          settledAmount: 0,
+          accountId
+        };
+        state.savings.push(sv);
+        const deducted = accountId && applyAccountDelta(accountId, calc.principal, 'out');
+        saveState();
+        closeModal();
+        renderApp();
+        showToast(deducted ? 'Đã mở sổ tiết kiệm & trừ số dư tài khoản' : 'Đã thêm sổ tiết kiệm');
+        return;
+      }
+
+      const freq = kindSel === 'recurring-year' ? 'year' : 'month';
       const mode = document.getElementById('sv-mode').value;
       const amount = Number(document.getElementById('sv-amount').value) || 0;
-      const term = Math.max(1, parseInt(document.getElementById('sv-term').value, 10) || 1);
-      const plan = savingPlan(mode, amount, term);
+      if (amount <= 0) { showToast('Vui lòng nhập số tiền hợp lệ'); return; }
+      const termValue = Math.max(1, parseInt(document.getElementById('sv-term').value, 10) || 1);
+      const plan = savingPlan(mode, amount, termValue);
       const sv = {
         id: uid('sv'),
-        name: document.getElementById('sv-name').value.trim(),
+        name,
+        kind: 'recurring',
+        freq,
         mode,
         monthlyAmount: plan.monthly,
         targetAmount: plan.total,
-        termMonths: term,
-        startDate: document.getElementById('sv-start').value
+        termMonths: freq === 'year' ? termValue * 12 : termValue,
+        termUnit: freq,
+        termValue,
+        startDate,
+        principal: 0,
+        interestRate: 0,
+        rateUnit: 'year',
+        calcMethod: 'simple',
+        settled: false,
+        settledDate: '',
+        settledAmount: 0,
+        accountId: ''
       };
       state.savings.push(sv);
       state.installments.push(...generateSavingInstallments(sv));
       saveState();
       closeModal();
       renderApp();
-      showToast(`Đã tạo khoản tiết kiệm & sinh ${term} kỳ gửi theo tháng`);
+      showToast(`Đã tạo tiết kiệm & sinh ${termValue} kỳ theo ${freq === 'year' ? 'năm' : 'tháng'}`);
+    }
+
+    function openSettleSavingModal(id) {
+      const sv = state.savings.find(s => s.id === id);
+      if (!sv || sv.kind !== 'deposit' || sv.settled) return;
+      const calc = calculateTermDeposit(sv.principal, sv.interestRate, sv.rateUnit, sv.termValue, sv.termUnit, sv.calcMethod);
+      const options = buildAccountOptions(false);
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+      openModal('Tất toán sổ tiết kiệm', `
+        <form onsubmit="confirmSettleSaving(event, '${sv.id}')" class="space-y-3.5">
+          <div class="bg-emerald-50 rounded-2xl p-3.5 space-y-1">
+            <p class="text-xs text-emerald-700">🏛️ ${escapeHtml(sv.name)}</p>
+            <p class="text-xs text-slate-600">Tiền gốc: <b>${formatVND(calc.principal)}</b> • Lãi dự kiến: <b>${formatVND(calc.interest)}</b></p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tổng tiền thực nhận (Gốc + Lãi)</label>
+            <input id="settle-amount" type="number" required min="0" step="any" value="${calc.total}" class="${inp}" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nhận tiền về tài khoản</label>
+            <select id="settle-account" class="${inp} bg-white">
+              ${options}
+              <option value="">Không cộng vào tài khoản</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Xác nhận tất toán</button>
+        </form>
+      `);
+    }
+
+    function confirmSettleSaving(e, id) {
+      e.preventDefault();
+      const sv = state.savings.find(s => s.id === id);
+      if (!sv) return;
+      const settledAmount = Number(document.getElementById('settle-amount').value) || 0;
+      const accountId = document.getElementById('settle-account').value;
+      sv.settled = true;
+      sv.settledDate = getTodayStr();
+      sv.settledAmount = settledAmount;
+      const credited = accountId && applyAccountDelta(accountId, settledAmount, 'in');
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(credited ? 'Đã tất toán sổ & cộng tiền vào tài khoản' : 'Đã đánh dấu tất toán sổ');
     }
 
     // --- Income Modal ---
@@ -2641,4 +3099,3 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
   </script>
 </body>
 </html>
-Calculating base salary details from file
