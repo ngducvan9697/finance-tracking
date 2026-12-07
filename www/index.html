@@ -35,6 +35,26 @@
       from { transform: translateY(24px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
     }
+    /* Bổ sung các class mới chưa có trong assets/tailwind.css */
+.grid-cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.bg-slate-200\/80 {
+  background-color: rgba(226, 232, 240, 0.8);
+}
+.bg-slate-200\/70 {
+  background-color: rgba(226, 232, 240, 0.7);
+}
+.bg-emerald-600 {
+  background-color: #059669;
+}
+.hover\:bg-emerald-700:hover {
+  background-color: #047857;
+}
+.text-emerald-800 {
+  color: #065f46;
+}
+    
   </style>
 </head>
 <body class="text-slate-800 antialiased">
@@ -64,34 +84,26 @@
       <!-- Dynamic tab content rendered here -->
     </main>
 
-    <!-- Bottom Navigation Bar -->
+    <!-- Bottom Navigation Bar (5 Tabs) -->
     <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 z-30 safe-bottom shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
-      <div class="grid grid-cols-7 h-16">
-        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
+      <div class="grid grid-cols-5 h-16">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
           <span>Tổng quan</span>
         </button>
-        <button onclick="switchTab('accounts')" data-tab="accounts" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
+        <button onclick="switchTab('accounts')" data-tab="accounts" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
           <span>Tài khoản</span>
         </button>
-        <button onclick="switchTab('loans')" data-tab="loans" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span>Vay</span>
+        <button onclick="switchTab('plans')" data-tab="plans" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          <span>Kế hoạch</span>
         </button>
-        <button onclick="switchTab('subs')" data-tab="subs" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-          <span>Đăng ký</span>
-        </button>
-        <button onclick="switchTab('savings')" data-tab="savings" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-          <span>Tiết kiệm</span>
-        </button>
-        <button onclick="switchTab('schedule')" data-tab="schedule" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
+        <button onclick="switchTab('schedule')" data-tab="schedule" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
           <span>Lịch trả</span>
         </button>
-        <button onclick="switchTab('income')" data-tab="income" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-500 transition">
+        <button onclick="switchTab('income')" data-tab="income" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
           <span>Lương</span>
         </button>
@@ -138,6 +150,7 @@
 
     let dashboardMonth = null; // YYYY-MM đang xem ở Tổng kết tháng (null = tháng hiện tại)
     let currentTab = 'dashboard';
+    let currentPlanSubTab = 'loans';  // 'loans' | 'subs' | 'savings'
     let scheduleFilterStatus = 'all'; // 'all' | 'unpaid' | 'paid'
     let scheduleFilterLoanId = 'all'; // id của khoản vay / subscription / tiết kiệm đang lọc
     let scheduleFilterKind = 'all';   // 'all' | 'loan' | 'sub' | 'saving'
@@ -172,7 +185,6 @@
     function addMonths(dateStr, monthsToAdd) {
       const [y, m, d] = dateStr.split('-').map(Number);
       const target = new Date(y, m - 1 + monthsToAdd, d);
-      // Handle end-of-month overflow (e.g. Jan 31 -> Feb 28)
       const expectedMonth = (m - 1 + monthsToAdd) % 12;
       if (target.getMonth() !== (expectedMonth < 0 ? expectedMonth + 12 : expectedMonth)) {
         target.setDate(0);
@@ -194,11 +206,42 @@
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
+    // Helper: Current formatted time string for account updatedAt
+    function getNowDisplayStr() {
+      return new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
     // Helper: Days difference (dateStr - today)
     function daysFromToday(dateStr) {
       const today = new Date(getTodayStr() + 'T00:00:00');
       const target = new Date(dateStr + 'T00:00:00');
       return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    // Helper: Find account name by ID
+    function getAccountName(accountId) {
+      if (!accountId) return '';
+      const acc = state.accounts.find(a => a.id === accountId);
+      return acc ? acc.name : '';
+    }
+
+    // Helper: Apply balance / credit debt change when paying or receiving
+    // direction: 'out' (chi tiền / thanh toán) | 'in' (nhận tiền / hoàn tiền)
+    function applyAccountDelta(accountId, amount, direction) {
+      if (!accountId) return false;
+      const acc = state.accounts.find(a => a.id === accountId);
+      if (!acc) return false;
+      const amt = Number(amount) || 0;
+      if (acc.type === 'Credit') {
+        const curUsed = Number(acc.used) || 0;
+        acc.used = direction === 'out' ? curUsed + amt : Math.max(0, curUsed - amt);
+      } else {
+        const curBal = Number(acc.balance) || 0;
+        acc.balance = direction === 'out' ? curBal - amt : curBal + amt;
+      }
+      acc.updatedAt = getNowDisplayStr();
+      recordAssetSnapshot();
+      return true;
     }
 
     // Show toast notification
@@ -215,13 +258,23 @@
     // STORAGE: SQLite (app Android) / localStorage (chạy trên trình duyệt)
     // =========================================================================
     const DB_NAME = 'taichinh';
+    const _capPlugins = {};
+function getCapPlugin(name) {
+  const cap = window.Capacitor;
+  if (!cap) return null;
+  if (cap.Plugins && cap.Plugins[name]) return cap.Plugins[name];
+  if (!_capPlugins[name] && cap.registerPlugin) {
+    _capPlugins[name] = cap.registerPlugin(name);
+  }
+  return _capPlugins[name] || null;
+}
 
     // [tên thuộc tính JS, tên cột SQL, kiểu]
     const TABLE_SPECS = {
       accounts: [['name', 'name', 'TEXT'], ['type', 'type', 'TEXT'], ['balance', 'balance', 'REAL'], ['limit', 'credit_limit', 'REAL'], ['used', 'used', 'REAL'], ['updatedAt', 'updated_at', 'TEXT']],
       loans: [['name', 'name', 'TEXT'], ['lender', 'lender', 'TEXT'], ['principal', 'principal', 'REAL'], ['interestRate', 'interest_rate', 'REAL'], ['rateUnit', 'rate_unit', 'TEXT'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['calcMode', 'calc_mode', 'TEXT'], ['monthlyPayment', 'monthly_payment', 'REAL']],
-      installments: [['kind', 'kind', 'TEXT'], ['sourceId', 'source_id', 'TEXT'], ['name', 'name', 'TEXT'], ['periodNumber', 'period_number', 'INT'], ['totalPeriods', 'total_periods', 'INT'], ['dueDate', 'due_date', 'TEXT'], ['amount', 'amount', 'REAL'], ['paid', 'paid', 'BOOL']],
-      incomes: [['date', 'date', 'TEXT'], ['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['received', 'received', 'BOOL']],
+      installments: [['kind', 'kind', 'TEXT'], ['sourceId', 'source_id', 'TEXT'], ['name', 'name', 'TEXT'], ['periodNumber', 'period_number', 'INT'], ['totalPeriods', 'total_periods', 'INT'], ['dueDate', 'due_date', 'TEXT'], ['amount', 'amount', 'REAL'], ['paid', 'paid', 'BOOL'], ['accountId', 'account_id', 'TEXT']],
+      incomes: [['date', 'date', 'TEXT'], ['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['received', 'received', 'BOOL'], ['accountId', 'account_id', 'TEXT']],
       subscriptions: [['name', 'name', 'TEXT'], ['note', 'note', 'TEXT'], ['amount', 'amount', 'REAL'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['active', 'active', 'BOOL']],
       savings: [['name', 'name', 'TEXT'], ['mode', 'mode', 'TEXT'], ['monthlyAmount', 'monthly_amount', 'REAL'], ['targetAmount', 'target_amount', 'REAL'], ['termMonths', 'term_months', 'INT'], ['startDate', 'start_date', 'TEXT']],
       snapshots: [['at', 'at', 'TEXT'], ['total', 'total', 'REAL']]
@@ -288,6 +341,7 @@
       };
       out.loans.forEach(l => { if (!l.rateUnit) l.rateUnit = 'year'; });
       out.subscriptions.forEach(sub => { sub.active = sub.active !== false; sub.termMonths = Number(sub.termMonths) || 0; sub.note = sub.note || ''; });
+      out.incomes.forEach(inc => { inc.accountId = inc.accountId || ''; });
       out.installments = out.installments.map(i => {
         const x = { ...i };
         if (!x.kind) {
@@ -298,6 +352,7 @@
         delete x.loanId;
         delete x.loanName;
         if (x.totalPeriods === undefined) x.totalPeriods = null;
+        x.accountId = x.accountId || '';
         return x;
       });
       return out;
@@ -312,12 +367,20 @@
         const cap = window.Capacitor;
         if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return;
         try {
-          const p = cap.registerPlugin('CapacitorSQLite');
+          const p = getCapPlugin('CapacitorSQLite');
+if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           try {
             await p.createConnection({ database: DB_NAME, version: 1, encrypted: false, mode: 'no-encryption', readonly: false });
           } catch (e) { /* kết nối có thể đã tồn tại */ }
           await p.open({ database: DB_NAME, readonly: false });
           await p.execute({ database: DB_NAME, statements: buildSchemaSql(), transaction: true });
+          // Migration an toàn cho DB cũ chưa có cột account_id
+          for (const alter of [
+            'ALTER TABLE "installments" ADD COLUMN "account_id" TEXT;',
+            'ALTER TABLE "incomes" ADD COLUMN "account_id" TEXT;'
+          ]) {
+            try { await p.execute({ database: DB_NAME, statements: alter, transaction: false }); } catch (e) { /* cột đã tồn tại */ }
+          }
           this.plugin = p;
           this.backend = 'sqlite';
         } catch (e) {
@@ -369,7 +432,6 @@
             if (await this.getMeta('initialized')) {
               return normalizeState(await this.readAll());
             }
-            // Lần đầu dùng SQLite: chuyển dữ liệu cũ từ localStorage (nếu có), không thì dùng dữ liệu mẫu
             const initial = normalizeState(readLocalStorageState() || buildSampleData());
             await this.writeAll(initial);
             await this.setMeta('initialized', '1');
@@ -451,7 +513,8 @@
           totalPeriods: loan.termMonths,
           dueDate: dueDate,
           amount: loan.monthlyPayment,
-          paid: i <= paidCount
+          paid: i <= paidCount,
+          accountId: ''
         });
       }
       return items;
@@ -467,7 +530,7 @@
       const prevMonthDate = addMonths(`${thisMonthStr}-15`, -1);
       const thisMonth10 = `${thisMonthStr}-10`;
       const thisMonth05 = `${thisMonthStr}-05`;
-      const nowISO = new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+      const nowISO = getNowDisplayStr();
 
       const accounts = [
         { id: 'acc_1', name: 'Tiền mặt ví', type: 'Tiền mặt', balance: 3500000, limit: 0, used: 0, updatedAt: nowISO },
@@ -483,6 +546,7 @@
         lender: 'TPBank',
         principal: 60000000,
         interestRate: 10,
+        rateUnit: 'year',
         startDate: prevMonthDate,
         termMonths: 12,
         calcMode: 'pmt',
@@ -496,6 +560,7 @@
         lender: 'Thẻ tín dụng 0%',
         principal: 18000000,
         interestRate: 0,
+        rateUnit: 'year',
         startDate: thisMonth10,
         termMonths: 6,
         calcMode: 'flat',
@@ -508,8 +573,8 @@
       ];
 
       const incomes = [
-        { id: 'inc_1', date: thisMonth05, source: 'Lương chính', amount: 25000000, received: true },
-        { id: 'inc_2', date: `${thisMonthStr}-25`, source: 'Freelance', amount: 4500000, received: false }
+        { id: 'inc_1', date: thisMonth05, source: 'Lương chính', amount: 25000000, received: true, accountId: 'acc_2' },
+        { id: 'inc_2', date: `${thisMonthStr}-25`, source: 'Freelance', amount: 4500000, received: false, accountId: '' }
       ];
 
       const subscriptions = [
@@ -550,15 +615,23 @@
       }
     }
 
-    // Net tháng = tổng tài sản lần cập nhật sau cùng của tháng − lần cập nhật ngay trước đó
+    // Net tháng = mốc cuối cùng trong tháng − mốc chốt cuối cùng của tháng trước gần nhất
+    // (Nếu chưa có dữ liệu tháng trước nhưng tháng này có >= 2 mốc thì so với mốc đầu tiên trong tháng)
     function monthSummary(monthKey) {
       const snaps = [...state.snapshots].sort((a, b) => a.at.localeCompare(b.at));
       const inMonth = snaps.filter(s => s.at.slice(0, 7) === monthKey);
+      const beforeMonth = snaps.filter(s => s.at.slice(0, 7) < monthKey);
+
       let last = null, prev = null;
       if (inMonth.length) {
         last = inMonth[inMonth.length - 1];
-        prev = snaps[snaps.indexOf(last) - 1] || null;
+        if (beforeMonth.length) {
+          prev = beforeMonth[beforeMonth.length - 1];
+        } else if (inMonth.length >= 2) {
+          prev = inMonth[0];
+        }
       }
+
       const net = last && prev ? last.total - prev.total : null;
       const items = state.installments.filter(i => i.dueDate.slice(0, 7) === monthKey);
       const sum = l => l.reduce((s, i) => s + (Number(i.amount) || 0), 0);
@@ -671,7 +744,30 @@
     // =========================================================================
     // NAVIGATION & RENDER ROUTER
     // =========================================================================
+    function updateHeader() {
+      const kpi = computeKPIs();
+      const planSubtitles = {
+        loans: `${state.loans.length} khoản vay`,
+        subs: `${state.subscriptions.filter(s => s.active).length} đăng ký • ${formatVND(kpi.monthlySubTotal)}/tháng`,
+        savings: `${state.savings.length} khoản tiết kiệm`
+      };
+      const titles = {
+        dashboard: ['Tổng quan tài chính', formatMonthVN(kpi.curMonth)],
+        accounts: ['Tài khoản & Thẻ Credit', `${state.accounts.length} tài khoản đang theo dõi`],
+        plans: ['Kế hoạch định kỳ', planSubtitles[currentPlanSubTab] || 'Vay • Đăng ký • Tiết kiệm'],
+        schedule: ['Lịch trả theo tháng', 'Vay • Subscription • Tiết kiệm'],
+        income: ['Lương & Thu nhập', formatMonthVN(kpi.curMonth)]
+      };
+      document.getElementById('header-title').textContent = titles[currentTab][0];
+      document.getElementById('header-subtitle').textContent = titles[currentTab][1];
+    }
+
     function switchTab(tab) {
+      // Hỗ trợ điều hướng trực tiếp từ KPI cards vào mục con trong tab Kế hoạch
+      if (tab === 'loans' || tab === 'subs' || tab === 'savings') {
+        currentPlanSubTab = tab;
+        tab = 'plans';
+      }
       currentTab = tab;
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const isActive = btn.dataset.tab === tab;
@@ -680,29 +776,23 @@
         btn.classList.toggle('text-slate-500', !isActive);
       });
 
-      const titles = {
-        dashboard: ['Tổng quan tài chính', formatMonthVN(getCurrentMonthKey())],
-        accounts: ['Tài khoản & Thẻ Credit', `${state.accounts.length} tài khoản đang theo dõi`],
-        loans: ['Quản lý Khoản vay', `${state.loans.length} khoản vay`],
-        subs: ['Subscription', `${state.subscriptions.filter(s => s.active).length} đang chạy • ${formatVND(computeKPIs().monthlySubTotal)}/tháng`],
-        savings: ['Tiết kiệm', `${state.savings.length} khoản tiết kiệm`],
-        schedule: ['Lịch trả theo tháng', 'Vay • Subscription • Tiết kiệm'],
-        income: ['Lương & Thu nhập', formatMonthVN(getCurrentMonthKey())]
-      };
-      document.getElementById('header-title').textContent = titles[tab][0];
-      document.getElementById('header-subtitle').textContent = titles[tab][1];
-
+      updateHeader();
       renderApp();
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
+    function switchPlanSubTab(subTab) {
+      currentPlanSubTab = subTab;
+      updateHeader();
+      renderApp();
+    }
+
     function renderApp() {
+      updateHeader();
       const container = document.getElementById('app-content');
       if (currentTab === 'dashboard') container.innerHTML = renderDashboard();
       else if (currentTab === 'accounts') container.innerHTML = renderAccounts();
-      else if (currentTab === 'loans') container.innerHTML = renderLoans();
-      else if (currentTab === 'subs') container.innerHTML = renderSubscriptions();
-      else if (currentTab === 'savings') container.innerHTML = renderSavings();
+      else if (currentTab === 'plans') container.innerHTML = renderPlans();
       else if (currentTab === 'schedule') container.innerHTML = renderSchedule();
       else if (currentTab === 'income') container.innerHTML = renderIncome();
     }
@@ -758,7 +848,7 @@
           </div>
         </section>
 
-        <!-- Tổng kết tháng: Net (chênh lệch tổng tài sản giữa 2 lần cập nhật) & đã chi tiêu -->
+        <!-- Tổng kết tháng: Net (so với mốc chốt tháng trước) & đã chi tiêu -->
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
           <div class="flex items-center justify-between mb-3">
             <button onclick="shiftDashboardMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold active:scale-90 transition" aria-label="Tháng trước">‹</button>
@@ -770,7 +860,7 @@
               <p class="text-[11px] font-medium text-slate-500">Tiền net tháng</p>
               ${ms.net === null
                 ? `<p class="text-base font-extrabold text-slate-400 mt-1">—</p>
-                   <p class="text-[10px] text-slate-400 mt-0.5">${ms.last ? 'Chưa có lần cập nhật trước đó để so sánh' : 'Chưa cập nhật tài sản trong tháng này'}</p>`
+                   <p class="text-[10px] text-slate-400 mt-0.5">${ms.last ? 'Chưa có mốc trước để so sánh' : 'Chưa cập nhật tài sản trong tháng này'}</p>`
                 : `<p class="text-base font-extrabold mt-1 ${ms.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${ms.net >= 0 ? '+' : '−'} ${formatVND(Math.abs(ms.net))}</p>
                    <p class="text-[10px] text-slate-400 mt-0.5">${formatVND(ms.prev.total)} (${msDate(ms.prev)}) → ${formatVND(ms.last.total)} (${msDate(ms.last)})</p>`}
             </div>
@@ -780,10 +870,10 @@
               <p class="text-[10px] text-slate-400 mt-0.5">${ms.paidCount}/${ms.count} khoản • Phải đóng: ${formatVND(ms.total)}</p>
             </div>
           </div>
-          <p class="text-[10px] text-slate-400 mt-2.5">Net = tổng tiền đang có ở lần cập nhật tài khoản sau cùng − lần cập nhật ngay trước đó. Chi tiêu = các khoản trong Lịch trả (vay, đăng ký, tiết kiệm) đã đánh dấu trả.</p>
+          <p class="text-[10px] text-slate-400 mt-2.5">Net = tổng tiền đang có cuối tháng này − mốc chốt cuối tháng trước (hoặc mốc đầu tháng nếu mới bắt đầu). Chi tiêu = các khoản trong Lịch trả đã đánh dấu trả.</p>
         </section>
 
-        <!-- 4 KPI Cards Grid -->
+        <!-- 6 KPI Cards Grid -->
         <section class="grid grid-cols-2 gap-3">
           <div onclick="switchTab('accounts')" class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 cursor-pointer active:scale-[0.98] transition">
             <p class="text-[11px] font-medium text-slate-500">💰 Tổng tiền đang có</p>
@@ -852,7 +942,7 @@
           <div class="flex items-center justify-between mb-3">
             <div>
               <h2 class="text-sm font-bold text-slate-800">Cần trả / đóng tháng này</h2>
-              <p class="text-[11px] text-slate-400">Chạm ô vuông để đánh dấu đã trả</p>
+              <p class="text-[11px] text-slate-400">Chạm ô vuông để thanh toán & cập nhật ví</p>
             </div>
             <button onclick="switchTab('schedule')" class="text-xs font-semibold text-blue-600">Xem tất cả</button>
           </div>
@@ -904,7 +994,7 @@
                   </div>
                 </div>
                 <div class="text-right shrink-0">
-                  <p class="text-sm font-extrabold text-emerald-600">${formatVND(acc.balance)}</p>
+                  <p class="text-sm font-extrabold ${acc.balance < 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatVND(acc.balance)}</p>
                   <div class="flex items-center justify-end gap-2 mt-1">
                     <button onclick="openAccountModal('${acc.id}')" class="text-[11px] font-semibold text-blue-600">Sửa</button>
                     <button onclick="confirmDeleteAccount('${acc.id}')" class="text-[11px] font-semibold text-rose-500">Xóa</button>
@@ -975,8 +1065,33 @@
     }
 
     // =========================================================================
-    // TAB 3: LOANS
+    // TAB 3: PLANS (VAY / SUBSCRIPTION / TIẾT KIỆM)
     // =========================================================================
+    function renderPlans() {
+      const subBtn = (id, label, count) => `
+        <button onclick="switchPlanSubTab('${id}')" class="py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1 ${currentPlanSubTab === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">
+          <span>${label}</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded-full ${currentPlanSubTab === id ? 'bg-blue-50 text-blue-700' : 'bg-slate-200/70 text-slate-500'}">${count}</span>
+        </button>
+      `;
+
+      let body = '';
+      if (currentPlanSubTab === 'loans') body = renderLoans();
+      else if (currentPlanSubTab === 'subs') body = renderSubscriptions();
+      else body = renderSavings();
+
+      return `
+        <div class="bg-slate-200/80 p-1 rounded-2xl grid grid-cols-3 gap-1">
+          ${subBtn('loans', 'Vay', state.loans.length)}
+          ${subBtn('subs', 'Đăng ký', state.subscriptions.filter(s => s.active).length)}
+          ${subBtn('savings', 'Tiết kiệm', state.savings.length)}
+        </div>
+        <div class="space-y-4">
+          ${body}
+        </div>
+      `;
+    }
+
     function renderLoans() {
       const kpi = computeKPIs();
       return `
@@ -1059,17 +1174,14 @@
     // TAB 4: SCHEDULE (GROUPED BY MONTH)
     // =========================================================================
     function renderSchedule() {
-      // Filter installments
       let list = [...state.installments];
       if (scheduleFilterStatus === 'unpaid') list = list.filter(i => !i.paid);
       if (scheduleFilterStatus === 'paid') list = list.filter(i => i.paid);
       if (scheduleFilterKind !== 'all') list = list.filter(i => i.kind === scheduleFilterKind);
       if (scheduleFilterLoanId !== 'all') list = list.filter(i => i.sourceId === scheduleFilterLoanId);
 
-      // Sort by dueDate ascending
       list.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
-      // Group by YYYY-MM
       const groups = {};
       list.forEach(item => {
         const key = item.dueDate.slice(0, 7);
@@ -1130,24 +1242,28 @@
                   </div>
                 </div>
                 <div class="divide-y divide-slate-100">
-                  ${items.map(inst => `
-                    <div class="p-3.5 flex items-center gap-3 ${inst.paid ? 'bg-slate-50/50' : ''}">
-                      <button onclick="toggleInstallmentPaid('${inst.id}')" class="w-8 h-8 rounded-xl border-2 flex items-center justify-center shrink-0 active:scale-90 transition ${inst.paid ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300 hover:border-blue-600'}" aria-label="Đánh dấu đã trả">
-                        ${inst.paid ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
-                      </button>
-                      <div class="flex-1 min-w-0">
-                        <p class="text-sm font-semibold ${inst.paid ? 'line-through text-slate-400' : 'text-slate-800'} truncate">${instLabel(inst)}</p>
-                        <div class="flex items-center gap-2 mt-1 flex-wrap">
-                          <span class="text-xs text-slate-500">${formatDateVN(inst.dueDate)}</span>
-                          ${getInstallmentBadge(inst)}
+                  ${items.map(inst => {
+                    const accName = inst.paid ? getAccountName(inst.accountId) : '';
+                    return `
+                      <div class="p-3.5 flex items-center gap-3 ${inst.paid ? 'bg-slate-50/50' : ''}">
+                        <button onclick="toggleInstallmentPaid('${inst.id}')" class="w-8 h-8 rounded-xl border-2 flex items-center justify-center shrink-0 active:scale-90 transition ${inst.paid ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300 hover:border-blue-600'}" aria-label="Đánh dấu đã trả">
+                          ${inst.paid ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                        </button>
+                        <div class="flex-1 min-w-0">
+                          <p class="text-sm font-semibold ${inst.paid ? 'line-through text-slate-400' : 'text-slate-800'} truncate">${instLabel(inst)}</p>
+                          <div class="flex items-center gap-2 mt-1 flex-wrap">
+                            <span class="text-xs text-slate-500">${formatDateVN(inst.dueDate)}</span>
+                            ${getInstallmentBadge(inst)}
+                            ${accName ? `<span class="text-[10px] text-slate-400">• Từ ${escapeHtml(accName)}</span>` : ''}
+                          </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                          <p class="text-sm font-bold ${inst.paid ? 'text-slate-400' : 'text-slate-900'}">${formatVND(inst.amount)}</p>
+                          <button onclick="openEditInstallmentModal('${inst.id}')" class="text-[11px] font-semibold text-blue-600 mt-0.5">Sửa tiền</button>
                         </div>
                       </div>
-                      <div class="text-right shrink-0">
-                        <p class="text-sm font-bold ${inst.paid ? 'text-slate-400' : 'text-slate-900'}">${formatVND(inst.amount)}</p>
-                        <button onclick="openEditInstallmentModal('${inst.id}')" class="text-[11px] font-semibold text-blue-600 mt-0.5">Sửa tiền</button>
-                      </div>
-                    </div>
-                  `).join('')}
+                    `;
+                  }).join('')}
                 </div>
               </section>
             `;
@@ -1184,24 +1300,30 @@
 
         <div class="space-y-2.5">
           ${sorted.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-400">Chưa có khoản thu nhập nào.</div>` :
-            sorted.map(inc => `
-              <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex items-center gap-3">
-                <button onclick="toggleIncomeReceived('${inc.id}')" class="w-8 h-8 rounded-xl border-2 flex items-center justify-center shrink-0 active:scale-90 transition ${inc.received ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300'}" aria-label="Đánh dấu đã nhận">
-                  ${inc.received ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
-                </button>
-                <div class="flex-1 min-w-0">
-                  <p class="text-sm font-bold text-slate-800 truncate">${escapeHtml(inc.source)}</p>
-                  <p class="text-xs text-slate-400 mt-0.5">${formatDateVN(inc.date)} • ${inc.received ? '<span class="text-emerald-600 font-medium">Đã nhận</span>' : '<span class="text-amber-600 font-medium">Chờ nhận</span>'}</p>
-                </div>
-                <div class="text-right shrink-0">
-                  <p class="text-sm font-extrabold text-emerald-600">${formatVND(inc.amount)}</p>
-                  <div class="flex items-center justify-end gap-2 mt-1">
-                    <button onclick="openIncomeModal('${inc.id}')" class="text-[11px] font-semibold text-blue-600">Sửa</button>
-                    <button onclick="confirmDeleteIncome('${inc.id}')" class="text-[11px] font-semibold text-rose-500">Xóa</button>
+            sorted.map(inc => {
+              const accName = inc.received ? getAccountName(inc.accountId) : '';
+              return `
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex items-center gap-3">
+                  <button onclick="toggleIncomeReceived('${inc.id}')" class="w-8 h-8 rounded-xl border-2 flex items-center justify-center shrink-0 active:scale-90 transition ${inc.received ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300'}" aria-label="Đánh dấu đã nhận">
+                    ${inc.received ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                  </button>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-sm font-bold text-slate-800 truncate">${escapeHtml(inc.source)}</p>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                      ${formatDateVN(inc.date)} • ${inc.received ? '<span class="text-emerald-600 font-medium">Đã nhận</span>' : '<span class="text-amber-600 font-medium">Chờ nhận</span>'}
+                      ${accName ? `<span>• Vào ${escapeHtml(accName)}</span>` : ''}
+                    </p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <p class="text-sm font-extrabold text-emerald-600">${formatVND(inc.amount)}</p>
+                    <div class="flex items-center justify-end gap-2 mt-1">
+                      <button onclick="openIncomeModal('${inc.id}')" class="text-[11px] font-semibold text-blue-600">Sửa</button>
+                      <button onclick="confirmDeleteIncome('${inc.id}')" class="text-[11px] font-semibold text-rose-500">Xóa</button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            `).join('')
+              `;
+            }).join('')
           }
         </div>
       `;
@@ -1228,24 +1350,165 @@
         .replace(/"/g, '&quot;');
     }
 
-    // Toggle Installment Paid
+    // Build <option> list for account picker modals
+    function buildAccountOptions(includeCredit = true) {
+      const icons = { 'Tiền mặt': '💵', 'Ngân hàng': '🏦', 'Ví điện tử': '📱', 'Credit': '💳' };
+      const list = includeCredit ? state.accounts : state.accounts.filter(a => a.type !== 'Credit');
+      return list.map((acc, idx) => {
+        const info = acc.type === 'Credit'
+          ? `Nợ: ${formatVND(acc.used)} — cộng dư nợ`
+          : `Số dư: ${formatVND(acc.balance)}`;
+        return `<option value="${acc.id}" ${idx === 0 ? 'selected' : ''}>${icons[acc.type] || '💰'} ${escapeHtml(acc.name)} (${info})</option>`;
+      }).join('');
+    }
+
+    // Toggle Installment Paid (with Account Link)
     function toggleInstallmentPaid(id) {
       const inst = state.installments.find(i => i.id === id);
       if (!inst) return;
-      inst.paid = !inst.paid;
-      saveState();
-      renderApp();
-      showToast(inst.paid ? (inst.kind === 'saving' ? 'Đã đánh dấu đã gửi tiết kiệm' : 'Đã đánh dấu đã thanh toán') : (inst.kind === 'saving' ? 'Đã chuyển về chưa gửi' : 'Đã chuyển về chưa thanh toán'));
+
+      // Chuyển từ chưa trả -> đã trả
+      if (!inst.paid) {
+        const isSaving = inst.kind === 'saving';
+        const options = buildAccountOptions(!isSaving);
+        openModal(isSaving ? 'Xác nhận gửi tiết kiệm' : 'Xác nhận thanh toán', `
+          <form onsubmit="confirmPayInstallment(event, '${inst.id}')" class="space-y-4">
+            <div class="bg-slate-50 rounded-2xl p-3.5 space-y-1">
+              <p class="text-xs text-slate-500">${instLabel(inst)}</p>
+              <p class="text-lg font-extrabold text-slate-900">${formatVND(inst.amount)}</p>
+              <p class="text-[11px] text-slate-400">Hạn: ${formatDateVN(inst.dueDate)}</p>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1.5">Trừ tiền từ tài khoản</label>
+              <select id="pay-account-id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                ${options}
+                <option value="">Không cập nhật số dư tài khoản</option>
+              </select>
+              <p class="text-[11px] text-slate-400 mt-1.5">Tài khoản thường sẽ tự trừ số dư; thẻ Credit sẽ cộng vào dư nợ.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Hủy</button>
+              <button type="submit" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">${isSaving ? 'Đã gửi' : 'Đã trả'}</button>
+            </div>
+          </form>
+        `);
+        return;
+      }
+
+      // Chuyển từ đã trả -> chưa trả
+      const linkedAcc = inst.accountId ? state.accounts.find(a => a.id === inst.accountId) : null;
+      if (linkedAcc) {
+        openModal('Chuyển về chưa thanh toán', `
+          <p class="text-sm text-slate-600">Khoản này trước đó đã trừ từ <b>${escapeHtml(linkedAcc.name)}</b> (${formatVND(inst.amount)}). Bạn có muốn hoàn lại số tiền này vào tài khoản không?</p>
+          <div class="space-y-2 pt-2">
+            <button onclick="revertInstallmentPaid('${inst.id}', true)" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm">Hoàn tiền & bỏ đánh dấu</button>
+            <button onclick="revertInstallmentPaid('${inst.id}', false)" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">Chỉ bỏ đánh dấu (giữ nguyên số dư)</button>
+            <button onclick="closeModal()" class="w-full py-2 rounded-xl text-slate-500 font-medium text-xs">Hủy</button>
+          </div>
+        `);
+      } else {
+        revertInstallmentPaid(inst.id, false);
+      }
     }
 
-    // Toggle Income Received
+    function confirmPayInstallment(e, id) {
+      e.preventDefault();
+      const inst = state.installments.find(i => i.id === id);
+      if (!inst) return;
+      const accountId = document.getElementById('pay-account-id').value;
+      inst.paid = true;
+      inst.accountId = accountId;
+      const updated = applyAccountDelta(accountId, inst.amount, 'out');
+      saveState();
+      closeModal();
+      renderApp();
+      const baseMsg = inst.kind === 'saving' ? 'Đã đánh dấu gửi tiết kiệm' : 'Đã đánh dấu thanh toán';
+      showToast(updated ? `${baseMsg} & cập nhật số dư` : baseMsg);
+    }
+
+    function revertInstallmentPaid(id, refund) {
+      const inst = state.installments.find(i => i.id === id);
+      if (!inst) return;
+      const refunded = refund && applyAccountDelta(inst.accountId, inst.amount, 'in');
+      inst.paid = false;
+      inst.accountId = '';
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(refunded ? 'Đã bỏ đánh dấu & hoàn tiền về tài khoản' : 'Đã chuyển về chưa thanh toán');
+    }
+
+    // Toggle Income Received (with Account Link)
     function toggleIncomeReceived(id) {
       const inc = state.incomes.find(i => i.id === id);
       if (!inc) return;
-      inc.received = !inc.received;
+
+      // Chờ nhận -> Đã nhận
+      if (!inc.received) {
+        const options = buildAccountOptions(false);
+        openModal('Xác nhận đã nhận thu nhập', `
+          <form onsubmit="confirmReceiveIncome(event, '${inc.id}')" class="space-y-4">
+            <div class="bg-emerald-50 rounded-2xl p-3.5 space-y-1">
+              <p class="text-xs text-emerald-700">${escapeHtml(inc.source)}</p>
+              <p class="text-lg font-extrabold text-emerald-800">+ ${formatVND(inc.amount)}</p>
+              <p class="text-[11px] text-emerald-600">Ngày: ${formatDateVN(inc.date)}</p>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1.5">Cộng tiền vào tài khoản</label>
+              <select id="inc-receive-account" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                ${options}
+                <option value="">Không cập nhật số dư tài khoản</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Hủy</button>
+              <button type="submit" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Xác nhận nhận</button>
+            </div>
+          </form>
+        `);
+        return;
+      }
+
+      // Đã nhận -> Chờ nhận
+      const linkedAcc = inc.accountId ? state.accounts.find(a => a.id === inc.accountId) : null;
+      if (linkedAcc) {
+        openModal('Chuyển về chờ nhận', `
+          <p class="text-sm text-slate-600">Khoản này đã được cộng vào <b>${escapeHtml(linkedAcc.name)}</b> (${formatVND(inc.amount)}). Bạn có muốn trừ lại số tiền này khỏi tài khoản không?</p>
+          <div class="space-y-2 pt-2">
+            <button onclick="revertIncomeReceived('${inc.id}', true)" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm">Trừ lại số dư & bỏ đánh dấu</button>
+            <button onclick="revertIncomeReceived('${inc.id}', false)" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">Chỉ bỏ đánh dấu (giữ nguyên số dư)</button>
+            <button onclick="closeModal()" class="w-full py-2 rounded-xl text-slate-500 font-medium text-xs">Hủy</button>
+          </div>
+        `);
+      } else {
+        revertIncomeReceived(inc.id, false);
+      }
+    }
+
+    function confirmReceiveIncome(e, id) {
+      e.preventDefault();
+      const inc = state.incomes.find(i => i.id === id);
+      if (!inc) return;
+      const accountId = document.getElementById('inc-receive-account').value;
+      inc.received = true;
+      inc.accountId = accountId;
+      const updated = applyAccountDelta(accountId, inc.amount, 'in');
       saveState();
+      closeModal();
       renderApp();
-      showToast(inc.received ? 'Đã đánh dấu nhận thu nhập' : 'Đã chuyển về chờ nhận');
+      showToast(updated ? 'Đã nhận thu nhập & cộng vào số dư' : 'Đã đánh dấu nhận thu nhập');
+    }
+
+    function revertIncomeReceived(id, deduct) {
+      const inc = state.incomes.find(i => i.id === id);
+      if (!inc) return;
+      const deducted = deduct && applyAccountDelta(inc.accountId, inc.amount, 'out');
+      inc.received = false;
+      inc.accountId = '';
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(deducted ? 'Đã chuyển về chờ nhận & trừ lại số dư' : 'Đã chuyển về chờ nhận');
     }
 
     // Schedule filters
@@ -1286,7 +1549,7 @@
           </div>
           <div id="acc-regular-fields" class="${type === 'Credit' ? 'hidden' : ''}">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Số dư hiện có (VND)</label>
-            <input id="acc-balance" type="number" min="0" step="any" value="${acc ? acc.balance : ''}" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="acc-balance" type="number" step="any" value="${acc ? acc.balance : ''}" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div id="acc-credit-fields" class="space-y-3 ${type === 'Credit' ? '' : 'hidden'}">
             <div>
@@ -1316,7 +1579,7 @@
       const balance = type === 'Credit' ? 0 : (Number(document.getElementById('acc-balance').value) || 0);
       const limit = type === 'Credit' ? (Number(document.getElementById('acc-limit').value) || 0) : 0;
       const used = type === 'Credit' ? (Number(document.getElementById('acc-used').value) || 0) : 0;
-      const updatedAt = new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+      const updatedAt = getNowDisplayStr();
 
       if (editId) {
         const idx = state.accounts.findIndex(a => a.id === editId);
@@ -1423,13 +1686,12 @@
       `);
     }
 
-    // Đọc form khoản vay -> thông số tính toán
     function readLoanForm() {
-      const mode = document.getElementById('loan-mode').value; // rate-year | rate-month | manual
-      const method = document.getElementById('loan-method').value; // pmt | flat
+      const mode = document.getElementById('loan-mode').value;
+      const method = document.getElementById('loan-method').value;
       const rateInput = Number(document.getElementById('loan-rate').value) || 0;
       const rateUnit = mode === 'rate-month' ? 'month' : 'year';
-      const annualRate = rateUnit === 'month' ? rateInput * 12 : rateInput; // quy về %/năm
+      const annualRate = rateUnit === 'month' ? rateInput * 12 : rateInput;
       const calcMode = mode === 'manual' ? 'manual' : method;
       return {
         mode, calcMode, rateUnit,
@@ -1589,11 +1851,10 @@
     }
 
     // =========================================================================
-    // SUBSCRIPTION (chi phí đăng ký hằng tháng: gym, tài khoản, ứng dụng...)
+    // SUBSCRIPTION
     // =========================================================================
-    const SUB_HORIZON_MONTHS = 12; // luôn sinh sẵn lịch 12 tháng tới cho subscription không giới hạn
+    const SUB_HORIZON_MONTHS = 12;
 
-    // minDate: chỉ sinh các kỳ có ngày >= minDate (dùng khi tiếp tục subscription đã tạm dừng)
     function generateSubInstallments(sub, existingPeriods, minDate = '') {
       const items = [];
       const fixed = sub.termMonths > 0;
@@ -1613,7 +1874,8 @@
           totalPeriods: fixed ? sub.termMonths : null,
           dueDate: due,
           amount: sub.amount,
-          paid: false
+          paid: false,
+          accountId: ''
         });
       }
       return items;
@@ -1773,7 +2035,6 @@
       if (!sub || sub.termMonths > 0) return;
       if (sub.active) {
         sub.active = false;
-        // bỏ các kỳ chưa trả trong tương lai
         const today = getTodayStr();
         state.installments = state.installments.filter(i => !(i.kind === 'sub' && i.sourceId === id && !i.paid && i.dueDate > today));
         showToast('Đã tạm dừng subscription');
@@ -1787,7 +2048,7 @@
     }
 
     // =========================================================================
-    // TIẾT KIỆM (đóng mỗi tháng trong N tháng)
+    // TIẾT KIỆM
     // =========================================================================
     function savingPlan(mode, amount, term) {
       const n = Math.max(1, parseInt(term, 10) || 1);
@@ -1813,7 +2074,8 @@
           totalPeriods: plan.n,
           dueDate: addMonths(sv.startDate, i - 1),
           amount: i === plan.n ? plan.last : plan.monthly,
-          paid: false
+          paid: false,
+          accountId: ''
         });
       }
       return items;
@@ -1982,6 +2244,9 @@
     // --- Income Modal ---
     function openIncomeModal(editId = null) {
       const inc = editId ? state.incomes.find(i => i.id === editId) : null;
+      const isNew = !inc;
+      const accOptions = isNew ? buildAccountOptions(false) : '';
+
       openModal(inc ? 'Sửa thu nhập' : 'Thêm thu nhập', `
         <form onsubmit="saveIncome(event, '${editId || ''}')" class="space-y-3.5">
           <div>
@@ -1997,12 +2262,26 @@
             <input id="inc-amount" type="number" required min="0" step="any" value="${inc ? inc.amount : ''}" placeholder="25000000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <label class="flex items-center gap-2.5 py-1 cursor-pointer">
-            <input id="inc-received" type="checkbox" ${inc ? (inc.received ? 'checked' : '') : 'checked'} class="w-5 h-5 rounded text-blue-600" />
+            <input id="inc-received" type="checkbox" onchange="toggleIncomeAccountPicker()" ${inc ? (inc.received ? 'checked' : '') : 'checked'} class="w-5 h-5 rounded text-blue-600" />
             <span class="text-sm font-medium text-slate-700">Đã nhận tiền về tài khoản</span>
           </label>
+          ${isNew ? `
+          <div id="inc-account-wrap">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Cộng vào tài khoản</label>
+            <select id="inc-account-id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              ${accOptions}
+              <option value="">Không cập nhật số dư tài khoản</option>
+            </select>
+          </div>` : ''}
           <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Lưu thu nhập</button>
         </form>
       `);
+    }
+
+    function toggleIncomeAccountPicker() {
+      const wrap = document.getElementById('inc-account-wrap');
+      if (!wrap) return;
+      wrap.classList.toggle('hidden', !document.getElementById('inc-received').checked);
     }
 
     function saveIncome(e, editId) {
@@ -2015,13 +2294,17 @@
       if (editId) {
         const idx = state.incomes.findIndex(i => i.id === editId);
         if (idx !== -1) state.incomes[idx] = { ...state.incomes[idx], source, date, amount, received };
+        showToast('Đã cập nhật thu nhập');
       } else {
-        state.incomes.push({ id: uid('inc'), source, date, amount, received });
+        const accSelect = document.getElementById('inc-account-id');
+        const accountId = received && accSelect ? accSelect.value : '';
+        state.incomes.push({ id: uid('inc'), source, date, amount, received, accountId });
+        const updated = accountId && applyAccountDelta(accountId, amount, 'in');
+        showToast(updated ? 'Đã thêm thu nhập & cộng vào số dư' : 'Đã thêm khoản thu nhập');
       }
       saveState();
       closeModal();
       renderApp();
-      showToast(editId ? 'Đã cập nhật thu nhập' : 'Đã thêm khoản thu nhập');
     }
 
     function confirmDeleteIncome(id) {
@@ -2064,32 +2347,33 @@
       const fileName = `tai-chinh-ca-nhan-${getTodayStr()}.json`;
       const cap = window.Capacitor;
 
-      // Trong app Android: ghi file tạm rồi mở bảng chia sẻ (lưu vào Drive, Zalo, Files...)
-      if (cap && cap.isNativePlatform && cap.isNativePlatform()) {
-        try {
-          const Filesystem = cap.registerPlugin('Filesystem');
-          const Share = cap.registerPlugin('Share');
-          const res = await Filesystem.writeFile({
-            path: fileName,
-            data: json,
-            directory: 'CACHE',
-            encoding: 'utf8'
-          });
-          closeModal();
-          await Share.share({
-            title: 'Sao lưu tài chính',
-            text: 'File sao lưu dữ liệu tài chính cá nhân',
-            files: [res.uri],
-            dialogTitle: 'Lưu hoặc gửi file sao lưu'
-          });
-        } catch (err) {
-          if (err && /cancel/i.test(String(err.message || err))) return;
-          showToast('Không thể xuất file sao lưu.');
-        }
-        return;
-      }
+     if (cap && cap.isNativePlatform && cap.isNativePlatform()) {
+  try {
+    const Filesystem = getCapPlugin('Filesystem');
+    const Share = getCapPlugin('Share');
+    if (!Filesystem || !Share) throw new Error('Thiếu plugin Filesystem/Share');
 
-      // Trình duyệt thường
+    const res = await Filesystem.writeFile({
+      path: fileName,
+      data: json,
+      directory: 'CACHE',
+      encoding: 'utf8'
+    });
+    closeModal();
+    await Share.share({
+      title: 'Sao lưu tài chính',
+      text: 'File sao lưu dữ liệu tài chính cá nhân',
+      url: res.uri,
+      files: [res.uri],
+      dialogTitle: 'Lưu hoặc gửi file sao lưu'
+    });
+  } catch (err) {
+    if (err && /cancel/i.test(String(err.message || err))) return;
+    alert('Lỗi xuất file: ' + (err?.message || err));
+  }
+  return;
+}
+
       const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2160,7 +2444,8 @@
       ensureSubscriptionInstallments();
       ensureAssetBaseline();
       switchTab('dashboard');
-      if (Store.initError) showToast('Không mở được SQLite, đang dùng bộ nhớ tạm.');
+      // if (Store.initError) showToast('Không mở được SQLite, đang dùng bộ nhớ tạm.');
+      if (Store.initError) alert('Lỗi SQLite: ' + (Store.initError?.message || Store.initError));
     });
 
   </script>
