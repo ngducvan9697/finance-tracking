@@ -132,9 +132,11 @@
       installments: [],
       incomes: [],
       subscriptions: [],
-      savings: []
+      savings: [],
+      snapshots: []
     };
 
+    let dashboardMonth = null; // YYYY-MM đang xem ở Tổng kết tháng (null = tháng hiện tại)
     let currentTab = 'dashboard';
     let scheduleFilterStatus = 'all'; // 'all' | 'unpaid' | 'paid'
     let scheduleFilterLoanId = 'all'; // id của khoản vay / subscription / tiết kiệm đang lọc
@@ -221,7 +223,8 @@
       installments: [['kind', 'kind', 'TEXT'], ['sourceId', 'source_id', 'TEXT'], ['name', 'name', 'TEXT'], ['periodNumber', 'period_number', 'INT'], ['totalPeriods', 'total_periods', 'INT'], ['dueDate', 'due_date', 'TEXT'], ['amount', 'amount', 'REAL'], ['paid', 'paid', 'BOOL']],
       incomes: [['date', 'date', 'TEXT'], ['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['received', 'received', 'BOOL']],
       subscriptions: [['name', 'name', 'TEXT'], ['note', 'note', 'TEXT'], ['amount', 'amount', 'REAL'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['active', 'active', 'BOOL']],
-      savings: [['name', 'name', 'TEXT'], ['mode', 'mode', 'TEXT'], ['monthlyAmount', 'monthly_amount', 'REAL'], ['targetAmount', 'target_amount', 'REAL'], ['termMonths', 'term_months', 'INT'], ['startDate', 'start_date', 'TEXT']]
+      savings: [['name', 'name', 'TEXT'], ['mode', 'mode', 'TEXT'], ['monthlyAmount', 'monthly_amount', 'REAL'], ['targetAmount', 'target_amount', 'REAL'], ['termMonths', 'term_months', 'INT'], ['startDate', 'start_date', 'TEXT']],
+      snapshots: [['at', 'at', 'TEXT'], ['total', 'total', 'REAL']]
     };
 
     function sqlType(t) { return t === 'TEXT' ? 'TEXT' : (t === 'REAL' ? 'REAL' : 'INTEGER'); }
@@ -280,7 +283,8 @@
         installments: arr(s.installments),
         incomes: arr(s.incomes),
         subscriptions: arr(s.subscriptions),
-        savings: arr(s.savings)
+        savings: arr(s.savings),
+        snapshots: arr(s.snapshots).filter(x => x && x.at).sort((a, b) => String(a.at).localeCompare(String(b.at)))
       };
       out.loans.forEach(l => { if (!l.rateUnit) l.rateUnit = 'year'; });
       out.subscriptions.forEach(sub => { sub.active = sub.active !== false; sub.termMonths = Number(sub.termMonths) || 0; sub.note = sub.note || ''; });
@@ -521,6 +525,60 @@
     }
 
     // =========================================================================
+    // LỊCH SỬ TỔNG TÀI SẢN (mỗi lần cập nhật tài khoản = 1 mốc)
+    // =========================================================================
+    function nowStamp() {
+      const d = new Date();
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+
+    // Tổng tài sản = tổng tiền đang có (không tính hạn mức/dư nợ thẻ Credit)
+    function totalAssetsNow() {
+      return state.accounts.filter(a => a.type !== 'Credit').reduce((s, a) => s + (Number(a.balance) || 0), 0);
+    }
+
+    function recordAssetSnapshot() {
+      state.snapshots.push({ id: uid('snap'), at: nowStamp(), total: totalAssetsNow() });
+    }
+
+    // Lần đầu (chưa có mốc nào): lấy tổng tài sản hiện tại làm mốc gốc
+    function ensureAssetBaseline() {
+      if (!state.snapshots.length && state.accounts.length) {
+        recordAssetSnapshot();
+        saveState();
+      }
+    }
+
+    // Net tháng = tổng tài sản lần cập nhật sau cùng của tháng − lần cập nhật ngay trước đó
+    function monthSummary(monthKey) {
+      const snaps = [...state.snapshots].sort((a, b) => a.at.localeCompare(b.at));
+      const inMonth = snaps.filter(s => s.at.slice(0, 7) === monthKey);
+      let last = null, prev = null;
+      if (inMonth.length) {
+        last = inMonth[inMonth.length - 1];
+        prev = snaps[snaps.indexOf(last) - 1] || null;
+      }
+      const net = last && prev ? last.total - prev.total : null;
+      const items = state.installments.filter(i => i.dueDate.slice(0, 7) === monthKey);
+      const sum = l => l.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+      return {
+        monthKey, last, prev, net,
+        paid: sum(items.filter(i => i.paid)),
+        total: sum(items),
+        unpaid: sum(items.filter(i => !i.paid)),
+        count: items.length,
+        paidCount: items.filter(i => i.paid).length
+      };
+    }
+
+    function shiftDashboardMonth(delta) {
+      const cur = dashboardMonth || getCurrentMonthKey();
+      dashboardMonth = addMonths(`${cur}-01`, delta).slice(0, 7);
+      renderApp();
+    }
+
+    // =========================================================================
     // FINANCIAL CALCULATIONS (KPI ENGINE)
     // =========================================================================
     function computeKPIs() {
@@ -654,6 +712,8 @@
     // =========================================================================
     function renderDashboard() {
       const kpi = computeKPIs();
+      const ms = monthSummary(dashboardMonth || kpi.curMonth);
+      const msDate = s => formatDateVN(s.at.slice(0, 10));
 
       const dueListHtml = kpi.unpaidDueThisMonthList.length === 0
         ? `<div class="text-center py-6 text-slate-400 text-sm">🎉 Tuyệt vời! Không còn khoản nào cần trả/đóng tháng này.</div>`
@@ -696,6 +756,31 @@
               <p class="text-[10px] text-slate-400">nợ Credit & vay dài hạn</p>
             </div>
           </div>
+        </section>
+
+        <!-- Tổng kết tháng: Net (chênh lệch tổng tài sản giữa 2 lần cập nhật) & đã chi tiêu -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+          <div class="flex items-center justify-between mb-3">
+            <button onclick="shiftDashboardMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold active:scale-90 transition" aria-label="Tháng trước">‹</button>
+            <h2 class="text-sm font-bold text-slate-800">📆 Tổng kết ${formatMonthVN(ms.monthKey)}</h2>
+            <button onclick="shiftDashboardMonth(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold active:scale-90 transition" aria-label="Tháng sau">›</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-slate-50 rounded-xl p-3">
+              <p class="text-[11px] font-medium text-slate-500">Tiền net tháng</p>
+              ${ms.net === null
+                ? `<p class="text-base font-extrabold text-slate-400 mt-1">—</p>
+                   <p class="text-[10px] text-slate-400 mt-0.5">${ms.last ? 'Chưa có lần cập nhật trước đó để so sánh' : 'Chưa cập nhật tài sản trong tháng này'}</p>`
+                : `<p class="text-base font-extrabold mt-1 ${ms.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${ms.net >= 0 ? '+' : '−'} ${formatVND(Math.abs(ms.net))}</p>
+                   <p class="text-[10px] text-slate-400 mt-0.5">${formatVND(ms.prev.total)} (${msDate(ms.prev)}) → ${formatVND(ms.last.total)} (${msDate(ms.last)})</p>`}
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3">
+              <p class="text-[11px] font-medium text-slate-500">Đã chi tiêu</p>
+              <p class="text-base font-extrabold text-rose-600 mt-1">${formatVND(ms.paid)}</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">${ms.paidCount}/${ms.count} khoản • Phải đóng: ${formatVND(ms.total)}</p>
+            </div>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-2.5">Net = tổng tiền đang có ở lần cập nhật tài khoản sau cùng − lần cập nhật ngay trước đó. Chi tiêu = các khoản trong Lịch trả (vay, đăng ký, tiết kiệm) đã đánh dấu trả.</p>
         </section>
 
         <!-- 4 KPI Cards Grid -->
@@ -1239,6 +1324,7 @@
       } else {
         state.accounts.push({ id: uid('acc'), name, type, balance, limit, used, updatedAt });
       }
+      recordAssetSnapshot();
       saveState();
       closeModal();
       renderApp();
@@ -1259,6 +1345,7 @@
 
     function deleteAccount(id) {
       state.accounts = state.accounts.filter(a => a.id !== id);
+      recordAssetSnapshot();
       saveState();
       closeModal();
       renderApp();
@@ -2028,6 +2115,7 @@
           }
           state = normalizeState(parsed);
           ensureSubscriptionInstallments();
+          ensureAssetBaseline();
           saveState();
           closeModal();
           renderApp();
@@ -2052,6 +2140,8 @@
 
     function resetSampleData() {
       state = normalizeState(buildSampleData());
+      ensureAssetBaseline();
+      dashboardMonth = null;
       scheduleFilterLoanId = 'all';
       scheduleFilterKind = 'all';
       scheduleFilterStatus = 'all';
@@ -2068,6 +2158,7 @@
       await Store.init();
       state = await Store.load();
       ensureSubscriptionInstallments();
+      ensureAssetBaseline();
       switchTab('dashboard');
       if (Store.initError) showToast('Không mở được SQLite, đang dùng bộ nhớ tạm.');
     });
