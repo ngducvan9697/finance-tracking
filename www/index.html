@@ -54,6 +54,15 @@
 .text-emerald-800 {
   color: #065f46;
 }
+.border-dashed {
+  border-style: dashed;
+}
+.opacity-65 {
+  opacity: 0.65;
+}
+.hover\:bg-slate-800:hover {
+  background-color: #1e293b;
+}
     
   </style>
 </head>
@@ -143,6 +152,7 @@
       loans: [],
       installments: [],
       incomes: [],
+      fixedIncomes: [],
       subscriptions: [],
       savings: [],
       snapshots: []
@@ -274,7 +284,8 @@ function getCapPlugin(name) {
       accounts: [['name', 'name', 'TEXT'], ['type', 'type', 'TEXT'], ['balance', 'balance', 'REAL'], ['limit', 'credit_limit', 'REAL'], ['used', 'used', 'REAL'], ['updatedAt', 'updated_at', 'TEXT']],
       loans: [['name', 'name', 'TEXT'], ['lender', 'lender', 'TEXT'], ['principal', 'principal', 'REAL'], ['interestRate', 'interest_rate', 'REAL'], ['rateUnit', 'rate_unit', 'TEXT'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['calcMode', 'calc_mode', 'TEXT'], ['monthlyPayment', 'monthly_payment', 'REAL']],
       installments: [['kind', 'kind', 'TEXT'], ['sourceId', 'source_id', 'TEXT'], ['name', 'name', 'TEXT'], ['periodNumber', 'period_number', 'INT'], ['totalPeriods', 'total_periods', 'INT'], ['dueDate', 'due_date', 'TEXT'], ['amount', 'amount', 'REAL'], ['paid', 'paid', 'BOOL'], ['accountId', 'account_id', 'TEXT']],
-      incomes: [['date', 'date', 'TEXT'], ['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['received', 'received', 'BOOL'], ['accountId', 'account_id', 'TEXT']],
+      incomes: [['date', 'date', 'TEXT'], ['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['received', 'received', 'BOOL'], ['accountId', 'account_id', 'TEXT'], ['fixedId', 'fixed_id', 'TEXT']],
+      fixedIncomes: [['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['startDate', 'start_date', 'TEXT'], ['active', 'active', 'BOOL'], ['lastGenMonth', 'last_gen_month', 'TEXT']],
       subscriptions: [['name', 'name', 'TEXT'], ['note', 'note', 'TEXT'], ['amount', 'amount', 'REAL'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['active', 'active', 'BOOL']],
       savings: [['name', 'name', 'TEXT'], ['mode', 'mode', 'TEXT'], ['monthlyAmount', 'monthly_amount', 'REAL'], ['targetAmount', 'target_amount', 'REAL'], ['termMonths', 'term_months', 'INT'], ['startDate', 'start_date', 'TEXT']],
       snapshots: [['at', 'at', 'TEXT'], ['total', 'total', 'REAL']]
@@ -335,13 +346,15 @@ function getCapPlugin(name) {
         loans: arr(s.loans),
         installments: arr(s.installments),
         incomes: arr(s.incomes),
+        fixedIncomes: arr(s.fixedIncomes),
         subscriptions: arr(s.subscriptions),
         savings: arr(s.savings),
         snapshots: arr(s.snapshots).filter(x => x && x.at).sort((a, b) => String(a.at).localeCompare(String(b.at)))
       };
       out.loans.forEach(l => { if (!l.rateUnit) l.rateUnit = 'year'; });
       out.subscriptions.forEach(sub => { sub.active = sub.active !== false; sub.termMonths = Number(sub.termMonths) || 0; sub.note = sub.note || ''; });
-      out.incomes.forEach(inc => { inc.accountId = inc.accountId || ''; });
+      out.incomes.forEach(inc => { inc.accountId = inc.accountId || ''; inc.fixedId = inc.fixedId || ''; });
+      out.fixedIncomes.forEach(f => { f.active = f.active !== false; f.lastGenMonth = f.lastGenMonth || ''; });
       out.installments = out.installments.map(i => {
         const x = { ...i };
         if (!x.kind) {
@@ -374,10 +387,11 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           } catch (e) { /* kết nối có thể đã tồn tại */ }
           await p.open({ database: DB_NAME, readonly: false });
           await p.execute({ database: DB_NAME, statements: buildSchemaSql(), transaction: true });
-          // Migration an toàn cho DB cũ chưa có cột account_id
+          // Migration an toàn cho DB cũ chưa có cột mới
           for (const alter of [
             'ALTER TABLE "installments" ADD COLUMN "account_id" TEXT;',
-            'ALTER TABLE "incomes" ADD COLUMN "account_id" TEXT;'
+            'ALTER TABLE "incomes" ADD COLUMN "account_id" TEXT;',
+            'ALTER TABLE "incomes" ADD COLUMN "fixed_id" TEXT;'
           ]) {
             try { await p.execute({ database: DB_NAME, statements: alter, transaction: false }); } catch (e) { /* cột đã tồn tại */ }
           }
@@ -572,9 +586,13 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         ...generateInstallmentsForLoan(loan2, 0)
       ];
 
+      const fixedIncomes = [
+        { id: 'finc_1', source: 'Lương chính', amount: 25000000, startDate: thisMonth05, active: true, lastGenMonth: thisMonthStr }
+      ];
+
       const incomes = [
-        { id: 'inc_1', date: thisMonth05, source: 'Lương chính', amount: 25000000, received: true, accountId: 'acc_2' },
-        { id: 'inc_2', date: `${thisMonthStr}-25`, source: 'Freelance', amount: 4500000, received: false, accountId: '' }
+        { id: 'inc_1', date: thisMonth05, source: 'Lương chính', amount: 25000000, received: true, accountId: 'acc_2', fixedId: 'finc_1' },
+        { id: 'inc_2', date: `${thisMonthStr}-25`, source: 'Freelance', amount: 4500000, received: false, accountId: '', fixedId: '' }
       ];
 
       const subscriptions = [
@@ -586,7 +604,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       const saving1 = { id: 'sv_1', name: 'Quỹ khẩn cấp', mode: 'monthly', monthlyAmount: 2000000, targetAmount: 24000000, termMonths: 12, startDate: `${thisMonthStr}-28` };
       installments.push(...generateSavingInstallments(saving1));
 
-      return { accounts, loans: [loan1, loan2], installments, incomes, subscriptions, savings: [saving1] };
+      return { accounts, loans: [loan1, loan2], installments, incomes, fixedIncomes, subscriptions, savings: [saving1] };
     }
 
     // =========================================================================
@@ -1275,9 +1293,43 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     // =========================================================================
     // TAB 5: INCOME (LƯƠNG)
     // =========================================================================
+    // Tự động sinh bản ghi lương cứng cho các tháng từ startDate đến tháng hiện tại
+    function ensureFixedIncomes() {
+      const curMonth = getCurrentMonthKey();
+      let changed = false;
+
+      state.fixedIncomes.forEach(f => {
+        if (!f.active || !f.startDate) return;
+        for (let k = 0; k < 600; k++) {
+          const due = addMonths(f.startDate, k);
+          const mk = due.slice(0, 7);
+          if (mk > curMonth) break;
+          if (f.lastGenMonth && mk <= f.lastGenMonth) continue;
+
+          const exists = state.incomes.some(i => i.fixedId === f.id && i.date && i.date.slice(0, 7) === mk);
+          if (!exists) {
+            state.incomes.push({
+              id: uid('inc'),
+              date: due,
+              source: f.source,
+              amount: f.amount,
+              received: false,
+              accountId: '',
+              fixedId: f.id
+            });
+          }
+          f.lastGenMonth = mk;
+          changed = true;
+        }
+      });
+
+      if (changed) saveState();
+    }
+
     function renderIncome() {
       const kpi = computeKPIs();
       const sorted = [...state.incomes].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const fixedActiveTotal = state.fixedIncomes.filter(f => f.active).reduce((s, f) => s + (Number(f.amount) || 0), 0);
 
       return `
         <div class="grid grid-cols-2 gap-3">
@@ -1291,10 +1343,49 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           </div>
         </div>
 
-        <div class="flex items-center justify-between pt-1">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">Danh sách thu nhập (${sorted.length})</h2>
+        <!-- Lương cứng cố định hằng tháng -->
+        <section class="space-y-2.5 pt-1">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">Lương cứng hằng tháng</h2>
+              <p class="text-[11px] text-slate-400 px-1">Tự động tạo mỗi tháng • ${formatVND(fixedActiveTotal)}/tháng</p>
+            </div>
+            <button onclick="openFixedIncomeModal()" class="bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-sm transition">
+              + Lương cứng
+            </button>
+          </div>
+          ${state.fixedIncomes.length === 0
+            ? `<div class="bg-white rounded-2xl p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200">Chưa có lương cứng cố định. Thêm 1 lần để app tự tạo vào mỗi đầu tháng.</div>`
+            : state.fixedIncomes.map(f => {
+                const day = Number((f.startDate || '').slice(8, 10)) || 1;
+                return `
+                  <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2.5 ${f.active ? '' : 'opacity-65'}">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <p class="text-sm font-bold text-slate-900 truncate">🔁 ${escapeHtml(f.source)}</p>
+                          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${f.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${f.active ? 'Đang chạy' : 'Tạm dừng'}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Ngày ${day} hằng tháng • Từ ${formatDateVN(f.startDate)}</p>
+                      </div>
+                      <p class="text-sm font-extrabold text-emerald-600 shrink-0">${formatVND(f.amount)}</p>
+                    </div>
+                    <div class="flex gap-2">
+                      <button onclick="openFixedIncomeModal('${f.id}')" class="flex-1 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-semibold transition">Điều chỉnh</button>
+                      <button onclick="toggleFixedIncomeActive('${f.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">${f.active ? 'Tạm dừng' : 'Tiếp tục'}</button>
+                      <button onclick="confirmDeleteFixedIncome('${f.id}')" class="px-3 py-1.5 rounded-xl text-rose-500 hover:bg-rose-50 text-xs font-semibold transition">Xóa</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')
+          }
+        </section>
+
+        <!-- Danh sách thu nhập từng tháng -->
+        <div class="flex items-center justify-between pt-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">Lịch sử thu nhập (${sorted.length})</h2>
           <button onclick="openIncomeModal()" class="bg-blue-700 hover:bg-blue-800 active:scale-95 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-sm transition">
-            + Thêm thu nhập
+            + Thu nhập lẻ
           </button>
         </div>
 
@@ -1308,7 +1399,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
                     ${inc.received ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
                   </button>
                   <div class="flex-1 min-w-0">
-                    <p class="text-sm font-bold text-slate-800 truncate">${escapeHtml(inc.source)}</p>
+                    <p class="text-sm font-bold text-slate-800 truncate">${inc.fixedId ? '🔁 ' : ''}${escapeHtml(inc.source)}</p>
                     <p class="text-xs text-slate-400 mt-0.5">
                       ${formatDateVN(inc.date)} • ${inc.received ? '<span class="text-emerald-600 font-medium">Đã nhận</span>' : '<span class="text-amber-600 font-medium">Chờ nhận</span>'}
                       ${accName ? `<span>• Vào ${escapeHtml(accName)}</span>` : ''}
@@ -2298,7 +2389,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       } else {
         const accSelect = document.getElementById('inc-account-id');
         const accountId = received && accSelect ? accSelect.value : '';
-        state.incomes.push({ id: uid('inc'), source, date, amount, received, accountId });
+        state.incomes.push({ id: uid('inc'), source, date, amount, received, accountId, fixedId: '' });
         const updated = accountId && applyAccountDelta(accountId, amount, 'in');
         showToast(updated ? 'Đã thêm thu nhập & cộng vào số dư' : 'Đã thêm khoản thu nhập');
       }
@@ -2325,6 +2416,103 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       closeModal();
       renderApp();
       showToast('Đã xóa khoản thu nhập');
+    }
+
+    // --- Fixed Income (Lương cứng hằng tháng) ---
+    function openFixedIncomeModal(editId = null) {
+      const f = editId ? state.fixedIncomes.find(x => x.id === editId) : null;
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+      openModal(f ? 'Điều chỉnh lương cứng' : 'Thêm lương cứng hằng tháng', `
+        <form onsubmit="saveFixedIncome(event, '${editId || ''}')" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên nguồn lương</label>
+            <input id="fi-source" type="text" required value="${escapeHtml(f?.source || 'Lương chính')}" placeholder="VD: Lương công ty, Phụ cấp..." class="${inp}" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền mỗi tháng (VND)</label>
+            <input id="fi-amount" type="number" required min="0" step="any" value="${f ? f.amount : ''}" placeholder="25000000" class="${inp}" />
+          </div>
+          ${f ? `<p class="text-[11px] text-slate-400">Khi điều chỉnh mức lương mới, các tháng <b>chưa nhận</b> và các tháng sau sẽ tự động cập nhật; các tháng đã nhận trước đó vẫn giữ nguyên số cũ.</p>` : `
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày nhận lương đầu tiên</label>
+            <input id="fi-start" type="date" required value="${getTodayStr()}" class="${inp}" />
+            <p class="text-[11px] text-slate-400 mt-1">App sẽ lấy ngày này làm ngày nhận lương cố định cho các tháng tiếp theo.</p>
+          </div>`}
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">
+            ${f ? 'Lưu điều chỉnh' : 'Lưu & Tự động tạo hằng tháng'}
+          </button>
+        </form>
+      `);
+    }
+
+    function saveFixedIncome(e, editId) {
+      e.preventDefault();
+      const source = document.getElementById('fi-source').value.trim();
+      const amount = Number(document.getElementById('fi-amount').value) || 0;
+
+      if (editId) {
+        const f = state.fixedIncomes.find(x => x.id === editId);
+        if (!f) return;
+        f.source = source;
+        f.amount = amount;
+        state.incomes.forEach(i => {
+          if (i.fixedId === f.id && !i.received) {
+            i.source = source;
+            i.amount = amount;
+          }
+        });
+        showToast('Đã điều chỉnh mức lương cứng');
+      } else {
+        const startDate = document.getElementById('fi-start').value;
+        state.fixedIncomes.push({
+          id: uid('finc'),
+          source,
+          amount,
+          startDate,
+          active: true,
+          lastGenMonth: ''
+        });
+        ensureFixedIncomes();
+        showToast('Đã thêm lương cứng hằng tháng');
+      }
+
+      saveState();
+      closeModal();
+      renderApp();
+    }
+
+    function toggleFixedIncomeActive(id) {
+      const f = state.fixedIncomes.find(x => x.id === id);
+      if (!f) return;
+      f.active = !f.active;
+      if (f.active) {
+        ensureFixedIncomes();
+        showToast('Đã tiếp tục tự động tạo lương cứng');
+      } else {
+        showToast('Đã tạm dừng lương cứng');
+      }
+      saveState();
+      renderApp();
+    }
+
+    function confirmDeleteFixedIncome(id) {
+      const f = state.fixedIncomes.find(x => x.id === id);
+      if (!f) return;
+      openModal('Xóa lương cứng', `
+        <p class="text-sm text-slate-600">Xóa cấu hình lương cứng <b>${escapeHtml(f.source)}</b>? Các khoản lương đã tạo trong lịch sử trước đó vẫn được giữ nguyên.</p>
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Hủy</button>
+          <button onclick="deleteFixedIncome('${id}')" class="py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">Xóa</button>
+        </div>
+      `);
+    }
+
+    function deleteFixedIncome(id) {
+      state.fixedIncomes = state.fixedIncomes.filter(x => x.id !== id);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã xóa cấu hình lương cứng');
     }
 
     // --- Backup / Export / Import / Reset ---
@@ -2399,6 +2587,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           }
           state = normalizeState(parsed);
           ensureSubscriptionInstallments();
+          ensureFixedIncomes();
           ensureAssetBaseline();
           saveState();
           closeModal();
@@ -2442,6 +2631,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       await Store.init();
       state = await Store.load();
       ensureSubscriptionInstallments();
+      ensureFixedIncomes();
       ensureAssetBaseline();
       switchTab('dashboard');
       // if (Store.initError) showToast('Không mở được SQLite, đang dùng bộ nhớ tạm.');
@@ -2451,3 +2641,4 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
   </script>
 </body>
 </html>
+Calculating base salary details from file
