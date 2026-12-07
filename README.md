@@ -13,3 +13,4 @@ Toàn bộ app nằm trong APK, không cần website.
 Sửa `www/index.html`, đẩy lên GitHub là Actions build lại APK.
 Lưu ý: cài đè bản mới lên bản cũ thì dữ liệu vẫn giữ (miễn là không gỡ app trước).
 # finance-tracking
+# finance-tracking
