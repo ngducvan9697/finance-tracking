@@ -87,6 +87,9 @@
 .w-32 {
   width: 8rem;
 }
+.border-blue-200 {
+  border-color: #bfdbfe;
+}
     
   </style>
 </head>
@@ -102,11 +105,14 @@
         <p id="header-subtitle" class="text-[11px] text-slate-400 font-medium"></p>
       </div>
       <div class="flex items-center gap-1.5">
+        <button onclick="openGuideModal(false)" title="Hướng dẫn sử dụng" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 transition text-slate-300" aria-label="Hướng dẫn sử dụng">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </button>
         <button onclick="openBackupModal()" title="Sao lưu & Khôi phục" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 transition text-slate-200 flex items-center gap-1.5 text-xs font-medium">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/></svg>
           <span class="hidden sm:inline">Sao lưu</span>
         </button>
-        <button onclick="confirmResetSample()" title="Khôi phục dữ liệu mẫu" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 transition text-slate-300">
+        <button onclick="confirmResetSample()" title="Đặt lại dữ liệu" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 transition text-slate-300">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
         </button>
       </div>
@@ -170,6 +176,16 @@
     // STATE & STORAGE MANAGEMENT
     // =========================================================================
     const STORAGE_KEY = 'vn_finance_tracker_v1';
+    const SAMPLE_FLAG_KEY = 'vn_finance_is_sample_v1';
+    const GUIDE_SEEN_KEY = 'vn_finance_guide_seen_v1';
+
+    function isUsingSampleData() {
+      return localStorage.getItem(SAMPLE_FLAG_KEY) === '1';
+    }
+    function setUsingSampleData(val) {
+      if (val) localStorage.setItem(SAMPLE_FLAG_KEY, '1');
+      else localStorage.removeItem(SAMPLE_FLAG_KEY);
+    }
 
     let state = {
       accounts: [],
@@ -521,14 +537,17 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       },
 
       async load() {
+        const localExisting = readLocalStorageState();
         if (this.backend === 'sqlite') {
           try {
             if (await this.getMeta('initialized')) {
               return normalizeState(await this.readAll());
             }
-            const initial = normalizeState(readLocalStorageState() || buildSampleData());
+            const isSample = !localExisting;
+            const initial = normalizeState(localExisting || buildSampleData());
             await this.writeAll(initial);
             await this.setMeta('initialized', '1');
+            if (isSample) setUsingSampleData(true);
             return initial;
           } catch (e) {
             console.error('Lỗi đọc SQLite:', e);
@@ -537,7 +556,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
             this.plugin = null;
           }
         }
-        return normalizeState(readLocalStorageState() || buildSampleData());
+        if (!localExisting) setUsingSampleData(true);
+        return normalizeState(localExisting || buildSampleData());
       }
     };
 
@@ -1126,6 +1146,18 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           `).join('');
 
       return `
+        ${isUsingSampleData() ? `
+        <section class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 flex items-start justify-between gap-3">
+          <div class="space-y-1">
+            <p class="text-xs font-bold text-blue-900">💡 Đang hiển thị dữ liệu mẫu</p>
+            <p class="text-[11px] text-blue-700 leading-relaxed">Bạn có thể bấm thử các tính năng trước, hoặc xóa sạch để bắt đầu nhập tài chính thực tế.</p>
+            <div class="flex items-center gap-2 pt-1">
+              <button onclick="openGuideModal(false)" class="px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-blue-700 text-[11px] font-semibold active:scale-95 transition">📖 Hướng dẫn</button>
+              <button onclick="confirmClearAllData()" class="px-2.5 py-1 rounded-lg bg-blue-700 text-white text-[11px] font-semibold active:scale-95 transition">🗑️ Xóa để nhập mới</button>
+            </div>
+          </div>
+        </section>` : ''}
+
         <!-- Hero Card: Net Available & Net Worth -->
         <section class="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white rounded-3xl p-5 shadow-lg">
           <div class="flex items-center justify-between">
@@ -3557,6 +3589,44 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       showToast('Đã xóa cấu hình lương cứng');
     }
 
+    // --- Guide & Sample Data Notice ---
+    function openGuideModal(isFirstTime = false) {
+      localStorage.setItem(GUIDE_SEEN_KEY, '1');
+      openModal(isFirstTime ? 'Chào mừng! Đây là dữ liệu mẫu' : 'Hướng dẫn sử dụng nhanh', `
+        ${isFirstTime ? `
+        <div class="bg-blue-50 border border-blue-100 rounded-2xl p-3 text-xs text-blue-800 leading-relaxed">
+          App đang nạp sẵn <b>dữ liệu mẫu</b> để bạn xem trước cách hoạt động. Khi sẵn sàng, bạn có thể bấm nút bên dưới để xóa trắng và nhập số liệu của mình.
+        </div>` : ''}
+        <div class="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+          <div class="flex gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center shrink-0 text-[11px]">1</span>
+            <p><b class="text-slate-800">Tài khoản:</b> Nhập số dư tiền mặt, ngân hàng, ví điện tử và dư nợ thẻ Credit hiện tại. Dùng nút <b>⇄ Chuyển tiền</b> khi chuyển ví hoặc trả nợ thẻ.</p>
+          </div>
+          <div class="flex gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center shrink-0 text-[11px]">2</span>
+            <p><b class="text-slate-800">Lương & Kế hoạch:</b> Cài đặt <b>Lương cứng</b> hằng tháng, các khoản <b>Vay</b>, <b>Đăng ký</b> (Gym, Netflix...) và <b>Tiết kiệm</b> (theo tháng/năm hoặc sổ có lãi suất).</p>
+          </div>
+          <div class="flex gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center shrink-0 text-[11px]">3</span>
+            <p><b class="text-slate-800">Lịch trả & Chi lớn:</b> Chạm ô vuông để đánh dấu đã thanh toán (tự động trừ ví). Bấm <b>+ Chi lớn</b> để ghi các khoản phát sinh lớn như khám bệnh, sửa xe.</p>
+          </div>
+          <div class="flex gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center shrink-0 text-[11px]">4</span>
+            <p><b class="text-slate-800">Chốt số dư cuối tháng:</b> Cuối tháng bấm <b>⚖️ Chốt số dư</b> ở Tổng quan để cập nhật số dư thực tế — app sẽ tự tính <b>Chi tiêu phát sinh</b> (ăn uống, sinh hoạt) mà không cần ghi chép hằng ngày.</p>
+          </div>
+        </div>
+        <div class="space-y-2 pt-2">
+          ${isUsingSampleData() ? `
+          <button onclick="clearAllData()" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm transition">
+            Bắt đầu nhập dữ liệu thật (Xóa mẫu)
+          </button>` : ''}
+          <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
+            ${isUsingSampleData() ? 'Dùng thử dữ liệu mẫu trước' : 'Đã hiểu'}
+          </button>
+        </div>
+      `);
+    }
+
     // --- Backup / Export / Import / Reset ---
     function openBackupModal() {
       openModal('Sao lưu & Khôi phục dữ liệu', `
@@ -3628,6 +3698,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
             throw new Error('Invalid format');
           }
           state = normalizeState(parsed);
+          setUsingSampleData(false);
+          localStorage.setItem(GUIDE_SEEN_KEY, '1');
           ensureSubscriptionInstallments();
           ensureFixedIncomes();
           ensureAssetBaseline();
@@ -3672,6 +3744,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
 
     function clearAllData() {
       state = normalizeState({});
+      setUsingSampleData(false);
+      localStorage.setItem(GUIDE_SEEN_KEY, '1');
       dashboardMonth = null;
       scheduleFilterLoanId = 'all';
       scheduleFilterKind = 'all';
@@ -3684,6 +3758,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
 
     function resetSampleData() {
       state = normalizeState(buildSampleData());
+      setUsingSampleData(true);
       ensureAssetBaseline();
       dashboardMonth = null;
       scheduleFilterLoanId = 'all';
@@ -3705,6 +3780,9 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       ensureFixedIncomes();
       ensureAssetBaseline();
       switchTab('dashboard');
+      if (isUsingSampleData() && !localStorage.getItem(GUIDE_SEEN_KEY)) {
+        openGuideModal(true);
+      }
       // if (Store.initError) showToast('Không mở được SQLite, đang dùng bộ nhớ tạm.');
       if (Store.initError) alert('Lỗi SQLite: ' + (Store.initError?.message || Store.initError));
     });
@@ -3712,4 +3790,4 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
   </script>
 </body>
 </html>
-Applying subscription dates and expense features
+Analyzing software subscription dates and expense features
