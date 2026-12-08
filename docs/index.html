@@ -334,7 +334,7 @@ function getCapPlugin(name) {
     // [tên thuộc tính JS, tên cột SQL, kiểu]
     const TABLE_SPECS = {
       accounts: [['name', 'name', 'TEXT'], ['type', 'type', 'TEXT'], ['balance', 'balance', 'REAL'], ['limit', 'credit_limit', 'REAL'], ['used', 'used', 'REAL'], ['updatedAt', 'updated_at', 'TEXT']],
-      loans: [['name', 'name', 'TEXT'], ['lender', 'lender', 'TEXT'], ['principal', 'principal', 'REAL'], ['interestRate', 'interest_rate', 'REAL'], ['rateUnit', 'rate_unit', 'TEXT'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['calcMode', 'calc_mode', 'TEXT'], ['monthlyPayment', 'monthly_payment', 'REAL']],
+      loans: [['name', 'name', 'TEXT'], ['lender', 'lender', 'TEXT'], ['principal', 'principal', 'REAL'], ['interestRate', 'interest_rate', 'REAL'], ['rateUnit', 'rate_unit', 'TEXT'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['calcMode', 'calc_mode', 'TEXT'], ['monthlyPayment', 'monthly_payment', 'REAL'], ['disbursedAccountId', 'disbursed_account_id', 'TEXT']],
       installments: [['kind', 'kind', 'TEXT'], ['sourceId', 'source_id', 'TEXT'], ['name', 'name', 'TEXT'], ['category', 'category', 'TEXT'], ['periodNumber', 'period_number', 'INT'], ['totalPeriods', 'total_periods', 'INT'], ['dueDate', 'due_date', 'TEXT'], ['amount', 'amount', 'REAL'], ['paid', 'paid', 'BOOL'], ['accountId', 'account_id', 'TEXT']],
       incomes: [['date', 'date', 'TEXT'], ['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['received', 'received', 'BOOL'], ['accountId', 'account_id', 'TEXT'], ['fixedId', 'fixed_id', 'TEXT']],
       fixedIncomes: [['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['startDate', 'start_date', 'TEXT'], ['active', 'active', 'BOOL'], ['lastGenMonth', 'last_gen_month', 'TEXT']],
@@ -411,7 +411,10 @@ function getCapPlugin(name) {
         savings: arr(s.savings),
         snapshots: arr(s.snapshots).filter(x => x && x.at).sort((a, b) => String(a.at).localeCompare(String(b.at)))
       };
-      out.loans.forEach(l => { if (!l.rateUnit) l.rateUnit = 'year'; });
+      out.loans.forEach(l => {
+        if (!l.rateUnit) l.rateUnit = 'year';
+        l.disbursedAccountId = l.disbursedAccountId || '';
+      });
       out.subscriptions.forEach(sub => { sub.active = sub.active !== false; sub.termMonths = Number(sub.termMonths) || 0; sub.note = sub.note || ''; });
       out.incomes.forEach(inc => { inc.accountId = inc.accountId || ''; inc.fixedId = inc.fixedId || ''; });
       out.fixedIncomes.forEach(f => { f.active = f.active !== false; f.lastGenMonth = f.lastGenMonth || ''; });
@@ -470,6 +473,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           await p.execute({ database: DB_NAME, statements: buildSchemaSql(), transaction: true });
           // Migration an toàn cho DB cũ chưa có cột mới
           for (const alter of [
+            'ALTER TABLE "loans" ADD COLUMN "disbursed_account_id" TEXT;',
             'ALTER TABLE "installments" ADD COLUMN "account_id" TEXT;',
             'ALTER TABLE "installments" ADD COLUMN "category" TEXT;',
             'ALTER TABLE "incomes" ADD COLUMN "account_id" TEXT;',
@@ -804,15 +808,21 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         .filter(sv => sv.kind === 'deposit' && sv.settled && sv.settledAccountId && sv.settledDate && sv.settledDate.slice(0, 7) === monthKey)
         .reduce((s, sv) => s + (Number(sv.settledAmount) || 0), 0);
 
-      // Suy ra chi tiêu phát sinh: (L_đầu + Thu_nhận + Tất_toán_sổ - Chi_cố_định - Mở_sổ) - L_cuối
+      // Tiền giải ngân khoản vay cộng vào ví trong tháng
+      const loanIn = state.loans
+        .filter(l => l.disbursedAccountId && l.startDate && l.startDate.slice(0, 7) === monthKey)
+        .reduce((s, l) => s + (Number(l.principal) || 0), 0);
+
+      // Suy ra chi tiêu phát sinh: (L_đầu + Thu_nhận + Tất_toán_sổ + Giải_ngân_vay - Chi_cố_định - Mở_sổ) - L_cuối
       // Nếu > 0: chi tiêu cho các khoản khác; nếu < 0: thu nhập ngoài ghi chép
-      const otherExpense = (net !== null) ? (receivedIncome + depositIn - paid - depositOut - net) : null;
+      const otherExpense = (net !== null) ? (receivedIncome + depositIn + loanIn - paid - depositOut - net) : null;
 
       return {
         monthKey, last, prev, lastNet, prevNet, net,
         receivedIncome,
         depositOut,
         depositIn,
+        loanIn,
         otherExpense,
         paid,
         total: sum(items),
@@ -1215,7 +1225,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
               </span>
             </div>
             <p class="text-[10px] text-slate-500 mt-1">
-              Thu nhận (${formatVND(ms.receivedIncome)})${ms.depositIn > 0 ? ` + Tất toán sổ (${formatVND(ms.depositIn)})` : ''} − Chi cố định (${formatVND(ms.paid)})${ms.depositOut > 0 ? ` − Mở sổ (${formatVND(ms.depositOut)})` : ''} − Biến động (${ms.net >= 0 ? '+' : '−'}${formatVND(Math.abs(ms.net))})
+              Thu nhận (${formatVND(ms.receivedIncome)})${ms.depositIn > 0 ? ` + Tất toán sổ (${formatVND(ms.depositIn)})` : ''}${ms.loanIn > 0 ? ` + Giải ngân vay (${formatVND(ms.loanIn)})` : ''} − Chi cố định (${formatVND(ms.paid)})${ms.depositOut > 0 ? ` − Mở sổ (${formatVND(ms.depositOut)})` : ''} − Biến động (${ms.net >= 0 ? '+' : '−'}${formatVND(Math.abs(ms.net))})
             </p>
           </div>` : ''}
 
@@ -1506,7 +1516,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
                           ${isDone ? 'Đã tất toán' : 'Đang trả'}
                         </span>
                       </div>
-                      <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(loan.lender || 'Không rõ bên cho vay')} • ${loan.calcMode === 'manual' ? 'Trả cố định hàng tháng' : `Lãi ${loan.interestRate}%/${loan.rateUnit === 'month' ? 'tháng' : 'năm'}`}</p>
+                      <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(loan.lender || 'Không rõ bên cho vay')} • ${loan.calcMode === 'manual' ? 'Trả cố định hàng tháng' : `Lãi ${loan.interestRate}%/${loan.rateUnit === 'month' ? 'tháng' : 'năm'}`}${loan.disbursedAccountId && getAccountName(loan.disbursedAccountId) ? ` • Vào ${escapeHtml(getAccountName(loan.disbursedAccountId))}` : ''}</p>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
                       <button onclick="openEditLoanModal('${loan.id}')" class="text-xs font-semibold text-blue-600 hover:bg-blue-50 px-2 py-1 rounded-lg">Sửa</button>
@@ -2281,7 +2291,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         startDate,
         termMonths: f.termMonths,
         calcMode: f.calcMode,
-        monthlyPayment
+        monthlyPayment,
+        disbursedAccountId: ''
       };
       const termMonths = f.termMonths;
 
@@ -2290,31 +2301,104 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       state.installments.push(...newInstallments);
 
       saveState();
+      renderApp();
+
+      const hasCashAccount = state.accounts.some(a => a.type !== 'Credit');
+      if (newLoan.principal > 0 && hasCashAccount) {
+        openLoanDisburseModal(newLoan.id);
+      } else {
+        closeModal();
+        showToast(`Đã tạo khoản vay & sinh ${termMonths} kỳ trả theo tháng`);
+      }
+    }
+
+    function openLoanDisburseModal(loanId) {
+      const loan = state.loans.find(l => l.id === loanId);
+      if (!loan) return;
+      const options = buildAccountOptions(false);
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+      openModal('Cộng tiền vay vào tài khoản?', `
+        <form onsubmit="confirmLoanDisburse(event, '${loan.id}')" class="space-y-4">
+          <div class="bg-blue-50 border border-blue-100 rounded-2xl p-3.5 space-y-1">
+            <p class="text-xs text-blue-700">✅ Đã tạo khoản vay <b>${escapeHtml(loan.name)}</b> (${loan.termMonths} kỳ)</p>
+            <p class="text-lg font-extrabold text-blue-950">+ ${formatVND(loan.principal)}</p>
+            <p class="text-[11px] text-blue-600">Bạn có muốn cộng số tiền vay này vào số dư tài khoản không?</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Tài khoản nhận tiền vay</label>
+            <select id="loan-disburse-account" class="${inp}">
+              ${options}
+            </select>
+            <p class="text-[11px] text-slate-400 mt-1.5">Chọn <b>"Không cộng"</b> nếu đây là khoản mua trả góp (trả thẳng cho cửa hàng) hoặc khoản vay cũ đã nhận tiền từ trước.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="skipLoanDisburse(${loan.termMonths})" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">Không cộng</button>
+            <button type="submit" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Cộng vào ví</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function skipLoanDisburse(termMonths) {
+      closeModal();
+      showToast(`Đã tạo khoản vay & sinh ${termMonths} kỳ trả theo tháng`);
+    }
+
+    function confirmLoanDisburse(e, loanId) {
+      e.preventDefault();
+      const loan = state.loans.find(l => l.id === loanId);
+      if (!loan) return;
+      const accountId = document.getElementById('loan-disburse-account').value;
+      loan.disbursedAccountId = accountId;
+      const updated = applyAccountDelta(accountId, loan.principal, 'in');
+      saveState();
       closeModal();
       renderApp();
-      showToast(`Đã tạo khoản vay & sinh ${termMonths} kỳ trả theo tháng`);
+      showToast(updated ? `Đã cộng ${formatVND(loan.principal)} vào ${getAccountName(accountId)}` : 'Đã tạo khoản vay');
     }
 
     function confirmDeleteLoan(id) {
       const loan = state.loans.find(l => l.id === id);
       if (!loan) return;
+      const linkedAcc = loan.disbursedAccountId ? state.accounts.find(a => a.id === loan.disbursedAccountId) : null;
+
+      if (linkedAcc) {
+        openModal('Xóa khoản vay', `
+          <p class="text-sm text-slate-600">Khoản vay <b>${escapeHtml(loan.name)}</b> trước đó đã cộng <b>${formatVND(loan.principal)}</b> vào <b>${escapeHtml(linkedAcc.name)}</b>. Bạn có muốn trừ lại số tiền này khỏi tài khoản khi xóa không?</p>
+          <div class="space-y-2 pt-2">
+            <button onclick="deleteLoan('${id}', true)" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm">Xóa & trừ lại tiền khỏi ví</button>
+            <button onclick="deleteLoan('${id}', false)" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">Chỉ xóa khoản vay (giữ nguyên số dư)</button>
+            <button onclick="closeModal()" class="w-full py-2 rounded-xl text-slate-500 font-medium text-xs">Hủy</button>
+          </div>
+        `);
+        return;
+      }
+
       openModal('Xóa khoản vay', `
         <p class="text-sm text-slate-600">Xóa khoản vay <b>${escapeHtml(loan.name)}</b> sẽ xóa luôn toàn bộ các kỳ trả liên quan trong Lịch trả. Bạn có chắc không?</p>
         <div class="grid grid-cols-2 gap-2.5 pt-2">
           <button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Hủy</button>
-          <button onclick="deleteLoan('${id}')" class="py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">Xóa khoản vay</button>
+          <button onclick="deleteLoan('${id}', false)" class="py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">Xóa khoản vay</button>
         </div>
       `);
     }
 
-    function deleteLoan(id) {
+    function deleteLoan(id, deduct = false) {
+      let deducted = false;
+      if (deduct) {
+        const loan = state.loans.find(l => l.id === id);
+        if (loan && loan.disbursedAccountId) {
+          deducted = applyAccountDelta(loan.disbursedAccountId, loan.principal, 'out');
+        }
+      }
       state.loans = state.loans.filter(l => l.id !== id);
       state.installments = state.installments.filter(i => !(i.kind === 'loan' && i.sourceId === id));
       if (scheduleFilterLoanId === id) scheduleFilterLoanId = 'all';
       saveState();
       closeModal();
       renderApp();
-      showToast('Đã xóa khoản vay và lịch trả liên quan');
+      showToast(deducted ? 'Đã xóa khoản vay & trừ lại số dư ví' : 'Đã xóa khoản vay và lịch trả liên quan');
     }
 
     function openEditLoanModal(id) {
@@ -3790,4 +3874,4 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
   </script>
 </body>
 </html>
-Analyzing software subscription dates and expense features
+Tracking loan disbursement account integration
