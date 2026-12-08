@@ -319,7 +319,7 @@ function getCapPlugin(name) {
     const TABLE_SPECS = {
       accounts: [['name', 'name', 'TEXT'], ['type', 'type', 'TEXT'], ['balance', 'balance', 'REAL'], ['limit', 'credit_limit', 'REAL'], ['used', 'used', 'REAL'], ['updatedAt', 'updated_at', 'TEXT']],
       loans: [['name', 'name', 'TEXT'], ['lender', 'lender', 'TEXT'], ['principal', 'principal', 'REAL'], ['interestRate', 'interest_rate', 'REAL'], ['rateUnit', 'rate_unit', 'TEXT'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['calcMode', 'calc_mode', 'TEXT'], ['monthlyPayment', 'monthly_payment', 'REAL']],
-      installments: [['kind', 'kind', 'TEXT'], ['sourceId', 'source_id', 'TEXT'], ['name', 'name', 'TEXT'], ['periodNumber', 'period_number', 'INT'], ['totalPeriods', 'total_periods', 'INT'], ['dueDate', 'due_date', 'TEXT'], ['amount', 'amount', 'REAL'], ['paid', 'paid', 'BOOL'], ['accountId', 'account_id', 'TEXT']],
+      installments: [['kind', 'kind', 'TEXT'], ['sourceId', 'source_id', 'TEXT'], ['name', 'name', 'TEXT'], ['category', 'category', 'TEXT'], ['periodNumber', 'period_number', 'INT'], ['totalPeriods', 'total_periods', 'INT'], ['dueDate', 'due_date', 'TEXT'], ['amount', 'amount', 'REAL'], ['paid', 'paid', 'BOOL'], ['accountId', 'account_id', 'TEXT']],
       incomes: [['date', 'date', 'TEXT'], ['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['received', 'received', 'BOOL'], ['accountId', 'account_id', 'TEXT'], ['fixedId', 'fixed_id', 'TEXT']],
       fixedIncomes: [['source', 'source', 'TEXT'], ['amount', 'amount', 'REAL'], ['startDate', 'start_date', 'TEXT'], ['active', 'active', 'BOOL'], ['lastGenMonth', 'last_gen_month', 'TEXT']],
       subscriptions: [['name', 'name', 'TEXT'], ['note', 'note', 'TEXT'], ['amount', 'amount', 'REAL'], ['startDate', 'start_date', 'TEXT'], ['termMonths', 'term_months', 'INT'], ['active', 'active', 'BOOL']],
@@ -430,6 +430,7 @@ function getCapPlugin(name) {
         delete x.loanName;
         if (x.totalPeriods === undefined) x.totalPeriods = null;
         x.accountId = x.accountId || '';
+        x.category = x.category || '';
         return x;
       });
       return out;
@@ -454,6 +455,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           // Migration an toàn cho DB cũ chưa có cột mới
           for (const alter of [
             'ALTER TABLE "installments" ADD COLUMN "account_id" TEXT;',
+            'ALTER TABLE "installments" ADD COLUMN "category" TEXT;',
             'ALTER TABLE "incomes" ADD COLUMN "account_id" TEXT;',
             'ALTER TABLE "incomes" ADD COLUMN "fixed_id" TEXT;',
             'ALTER TABLE "snapshots" ADD COLUMN "credit_debt" REAL;',
@@ -971,7 +973,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       const loanThisMonth = sumAmt(monthItems.filter(i => i.kind === 'loan'));
       const subThisMonth = sumAmt(monthItems.filter(i => i.kind === 'sub'));
       const savingThisMonth = sumAmt(monthItems.filter(i => i.kind === 'saving'));
-      const totalOutThisMonth = loanThisMonth + subThisMonth + savingThisMonth;
+      const expenseThisMonth = sumAmt(monthItems.filter(i => i.kind === 'expense'));
+      const totalOutThisMonth = loanThisMonth + subThisMonth + savingThisMonth + expenseThisMonth;
 
       // 4. Tổng còn nợ vay dài hạn (chỉ tính khoản vay)
       const totalLongTermDebt = sumAmt(state.installments.filter(inst => inst.kind === 'loan' && !inst.paid));
@@ -1009,6 +1012,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         loanThisMonth,
         subThisMonth,
         savingThisMonth,
+        expenseThisMonth,
         totalOutThisMonth,
         totalLongTermDebt,
         netAvailableThisMonth,
@@ -1052,7 +1056,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         dashboard: ['Tổng quan tài chính', formatMonthVN(kpi.curMonth)],
         accounts: ['Tài khoản & Thẻ Credit', `${state.accounts.length} tài khoản đang theo dõi`],
         plans: ['Kế hoạch định kỳ', planSubtitles[currentPlanSubTab] || 'Vay • Đăng ký • Tiết kiệm'],
-        schedule: ['Lịch trả theo tháng', 'Vay • Subscription • Tiết kiệm'],
+        schedule: ['Lịch trả theo tháng', 'Vay • Đăng ký • Tiết kiệm • Chi lớn'],
         income: ['Lương & Thu nhập', formatMonthVN(kpi.curMonth)]
       };
       document.getElementById('header-title').textContent = titles[currentTab][0];
@@ -1218,7 +1222,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           <div onclick="switchTab('schedule')" class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 cursor-pointer active:scale-[0.98] transition">
             <p class="text-[11px] font-medium text-slate-500">🔔 Cần chi tháng này</p>
             <p class="text-base font-bold text-amber-600 mt-1">${formatVND(kpi.unpaidDueThisMonth)}</p>
-            <p class="text-[10px] text-slate-400 mt-0.5">${kpi.unpaidDueThisMonthList.length} khoản (vay, đăng ký, tiết kiệm)</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">${kpi.unpaidDueThisMonthList.length} khoản (vay, đăng ký, tiết kiệm, chi lớn)</p>
           </div>
           <div onclick="switchTab('loans')" class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 cursor-pointer active:scale-[0.98] transition">
             <p class="text-[11px] font-medium text-slate-500">🏦 Tổng còn nợ dài hạn</p>
@@ -1260,6 +1264,10 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
               <span class="text-slate-500">Gửi tiết kiệm tháng này</span>
               <span class="font-semibold text-amber-600">− ${formatVND(kpi.savingThisMonth)}</span>
             </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-500">Chi tiêu lớn tháng này</span>
+              <span class="font-semibold text-rose-600">− ${formatVND(kpi.expenseThisMonth)}</span>
+            </div>
             <div class="pt-2 border-t border-slate-100 flex justify-between items-center text-sm">
               <span class="font-bold text-slate-800">Dư dự kiến tháng này</span>
               <span class="font-extrabold ${kpi.projectedSurplus >= 0 ? 'text-blue-700' : 'text-rose-600'}">${formatVND(kpi.projectedSurplus)}</span>
@@ -1269,12 +1277,15 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
 
         <!-- Due This Month Action List -->
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-          <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center justify-between gap-2 mb-3">
             <div>
               <h2 class="text-sm font-bold text-slate-800">Cần trả / đóng tháng này</h2>
               <p class="text-[11px] text-slate-400">Chạm ô vuông để thanh toán & cập nhật ví</p>
             </div>
-            <button onclick="switchTab('schedule')" class="text-xs font-semibold text-blue-600">Xem tất cả</button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="openExpenseModal()" class="text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-1.5 rounded-xl active:scale-95 transition">+ Chi lớn</button>
+              <button onclick="switchTab('schedule')" class="text-xs font-semibold text-blue-600">Tất cả</button>
+            </div>
           </div>
           <div class="space-y-2.5">
             ${dueListHtml}
@@ -1541,6 +1552,17 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       const kindBtn = (k, label) => `<button onclick="setScheduleKind('${k}')" class="py-1.5 rounded-lg text-xs font-semibold transition ${scheduleFilterKind === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">${label}</button>`;
 
       return `
+        <!-- Action Bar -->
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs text-slate-500">Theo dõi nghĩa vụ & chi lớn</p>
+            <p class="text-sm font-bold text-slate-800">${list.length} khoản phù hợp bộ lọc</p>
+          </div>
+          <button onclick="openExpenseModal()" class="bg-blue-700 hover:bg-blue-800 active:scale-95 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-sm transition shrink-0">
+            + Chi tiêu lớn
+          </button>
+        </div>
+
         <!-- Filter Bar -->
         <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2.5">
           <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
@@ -1548,13 +1570,14 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
             <button onclick="setScheduleStatus('unpaid')" class="py-1.5 rounded-lg text-xs font-semibold transition ${scheduleFilterStatus === 'unpaid' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">Chưa trả</button>
             <button onclick="setScheduleStatus('paid')" class="py-1.5 rounded-lg text-xs font-semibold transition ${scheduleFilterStatus === 'paid' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">Đã trả</button>
           </div>
-          <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl">
-            ${kindBtn('all', 'Mọi loại')}${kindBtn('loan', 'Vay')}${kindBtn('sub', 'Đăng ký')}${kindBtn('saving', 'Tiết kiệm')}
+          <div class="grid grid-cols-5 gap-1 bg-slate-100 p-1 rounded-xl">
+            ${kindBtn('all', 'Tất cả')}${kindBtn('loan', 'Vay')}${kindBtn('sub', 'Đăng ký')}${kindBtn('saving', 'Tiết kiệm')}${kindBtn('expense', 'Chi lớn')}
           </div>
+          ${scheduleFilterKind === 'expense' ? '' : `
           <select onchange="setScheduleLoan(this.value)" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <option value="all">Tất cả (${sourceCount})</option>
+            <option value="all">Tất cả nguồn (${sourceCount})</option>
             ${sourceOptions}
-          </select>
+          </select>`}
         </div>
 
         <!-- Month Groups -->
@@ -1592,13 +1615,17 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
                           <p class="text-sm font-semibold ${inst.paid ? 'line-through text-slate-400' : 'text-slate-800'} truncate">${instLabel(inst)}</p>
                           <div class="flex items-center gap-2 mt-1 flex-wrap">
                             <span class="text-xs text-slate-500">${formatDateVN(inst.dueDate)}</span>
+                            ${inst.kind === 'expense' && inst.category ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(inst.category)}</span>` : ''}
                             ${getInstallmentBadge(inst)}
                             ${accName ? `<span class="text-[10px] text-slate-400">• Từ ${escapeHtml(accName)}</span>` : ''}
                           </div>
                         </div>
                         <div class="text-right shrink-0">
                           <p class="text-sm font-bold ${inst.paid ? 'text-slate-400' : 'text-slate-900'}">${formatVND(inst.amount)}</p>
-                          <button onclick="openEditInstallmentModal('${inst.id}')" class="text-[11px] font-semibold text-blue-600 mt-0.5">Sửa tiền</button>
+                          <div class="flex items-center justify-end gap-2 mt-0.5">
+                            <button onclick="openEditInstallmentModal('${inst.id}')" class="text-[11px] font-semibold text-blue-600">${inst.kind === 'expense' ? 'Sửa' : 'Sửa tiền'}</button>
+                            ${inst.kind === 'expense' ? `<button onclick="confirmDeleteExpense('${inst.id}')" class="text-[11px] font-semibold text-rose-500">Xóa</button>` : ''}
+                          </div>
                         </div>
                       </div>
                     `;
@@ -2295,22 +2322,159 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       showToast('Đã cập nhật thông tin khoản vay');
     }
 
-    // --- Edit Single Installment Amount ---
+    // --- Big Expense (Chi tiêu lớn trong tháng) ---
+    const EXPENSE_CATEGORIES = ['Sức khỏe', 'Mua sắm', 'Gia đình', 'Xe cộ', 'Du lịch', 'Giáo dục', 'Khác'];
+
+    function openExpenseModal() {
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+      const accOptions = buildAccountOptions(true);
+      const catOptions = EXPENSE_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+
+      openModal('Thêm chi tiêu lớn', `
+        <form onsubmit="saveExpense(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên khoản chi</label>
+            <input id="exp-name" type="text" required placeholder="VD: Khám răng đợt 1, Sửa xe, Bảo hiểm..." class="${inp}" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền (VND)</label>
+              <input id="exp-amount" type="number" required min="1" step="any" placeholder="1000000" class="${inp}" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Phân loại</label>
+              <select id="exp-category" class="${inp} bg-white">
+                ${catOptions}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày chi / dự kiến chi</label>
+            <input id="exp-date" type="date" required value="${getTodayStr()}" class="${inp}" />
+          </div>
+          <label class="flex items-center gap-2.5 py-1 cursor-pointer">
+            <input id="exp-paid" type="checkbox" checked onchange="toggleExpenseAccountPicker()" class="w-5 h-5 rounded text-blue-600" />
+            <span class="text-sm font-medium text-slate-700">Đã thanh toán</span>
+          </label>
+          <div id="exp-account-wrap">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Thanh toán từ tài khoản</label>
+            <select id="exp-account-id" class="${inp} bg-white">
+              ${accOptions}
+              <option value="">Không cập nhật số dư tài khoản</option>
+            </select>
+            <p class="text-[11px] text-slate-400 mt-1">Bỏ tick "Đã thanh toán" nếu là khoản dự kiến sắp chi trong tháng.</p>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-sm transition">Lưu khoản chi lớn</button>
+        </form>
+      `);
+    }
+
+    function toggleExpenseAccountPicker() {
+      const wrap = document.getElementById('exp-account-wrap');
+      if (!wrap) return;
+      wrap.classList.toggle('hidden', !document.getElementById('exp-paid').checked);
+    }
+
+    function saveExpense(e) {
+      e.preventDefault();
+      const name = document.getElementById('exp-name').value.trim();
+      const amount = Number(document.getElementById('exp-amount').value) || 0;
+      const category = document.getElementById('exp-category').value;
+      const dueDate = document.getElementById('exp-date').value;
+      const paid = document.getElementById('exp-paid').checked;
+      const accountId = paid ? document.getElementById('exp-account-id').value : '';
+
+      if (amount <= 0) {
+        showToast('Vui lòng nhập số tiền hợp lệ');
+        return;
+      }
+
+      state.installments.push({
+        id: uid('exp'),
+        kind: 'expense',
+        sourceId: '',
+        name,
+        category,
+        periodNumber: 1,
+        totalPeriods: 1,
+        dueDate,
+        amount,
+        paid,
+        accountId
+      });
+
+      const updated = paid && accountId && applyAccountDelta(accountId, amount, 'out');
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(updated ? 'Đã lưu chi tiêu lớn & cập nhật số dư ví' : (paid ? 'Đã lưu chi tiêu lớn' : 'Đã thêm chi tiêu lớn dự kiến vào Lịch trả'));
+    }
+
+    function confirmDeleteExpense(id) {
+      const inst = state.installments.find(i => i.id === id && i.kind === 'expense');
+      if (!inst) return;
+      const linkedAcc = inst.paid && inst.accountId ? state.accounts.find(a => a.id === inst.accountId) : null;
+
+      if (linkedAcc) {
+        openModal('Xóa khoản chi lớn', `
+          <p class="text-sm text-slate-600">Khoản <b>${escapeHtml(inst.name)}</b> (${formatVND(inst.amount)}) trước đó đã trừ từ <b>${escapeHtml(linkedAcc.name)}</b>. Bạn có muốn hoàn lại tiền về tài khoản khi xóa không?</p>
+          <div class="space-y-2 pt-2">
+            <button onclick="deleteExpense('${id}', true)" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm">Xóa & hoàn tiền về ví</button>
+            <button onclick="deleteExpense('${id}', false)" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">Chỉ xóa (giữ nguyên số dư)</button>
+            <button onclick="closeModal()" class="w-full py-2 rounded-xl text-slate-500 font-medium text-xs">Hủy</button>
+          </div>
+        `);
+        return;
+      }
+
+      openModal('Xóa khoản chi lớn', `
+        <p class="text-sm text-slate-600">Bạn có chắc muốn xóa khoản chi <b>${escapeHtml(inst.name)}</b> (${formatVND(inst.amount)})?</p>
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Hủy</button>
+          <button onclick="deleteExpense('${id}', false)" class="py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm">Xóa</button>
+        </div>
+      `);
+    }
+
+    function deleteExpense(id, refund = false) {
+      const inst = state.installments.find(i => i.id === id && i.kind === 'expense');
+      if (!inst) return;
+      const refunded = refund && inst.paid && inst.accountId && applyAccountDelta(inst.accountId, inst.amount, 'in');
+      state.installments = state.installments.filter(i => i.id !== id);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(refunded ? 'Đã xóa khoản chi & hoàn tiền về ví' : 'Đã xóa khoản chi lớn');
+    }
+
+    // --- Edit Single Installment / Big Expense ---
     function openEditInstallmentModal(id) {
       const inst = state.installments.find(i => i.id === id);
       if (!inst) return;
-      openModal('Sửa kỳ trả', `
+      const isExp = inst.kind === 'expense';
+      const inp = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+      const catOptions = isExp ? EXPENSE_CATEGORIES.map(c => `<option value="${c}" ${inst.category === c ? 'selected' : ''}>${c}</option>`).join('') : '';
+
+      openModal(isExp ? 'Sửa khoản chi lớn' : 'Sửa kỳ trả', `
         <form onsubmit="saveInstallmentEdit(event, '${id}')" class="space-y-3.5">
-          <p class="text-xs text-slate-500"><b>${instLabel(inst)}</b></p>
+          ${isExp ? `
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày đến hạn</label>
-            <input id="inst-date" type="date" required value="${inst.dueDate}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên khoản chi</label>
+            <input id="inst-name" type="text" required value="${escapeHtml(inst.name)}" class="${inp}" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền kỳ này (VND)</label>
-            <input id="inst-amount" type="number" required min="0" step="any" value="${inst.amount}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Phân loại</label>
+            <select id="inst-category" class="${inp} bg-white">${catOptions}</select>
+          </div>` : `<p class="text-xs text-slate-500"><b>${instLabel(inst)}</b></p>`}
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">${isExp ? 'Ngày chi / dự kiến' : 'Ngày đến hạn'}</label>
+            <input id="inst-date" type="date" required value="${inst.dueDate}" class="${inp}" />
           </div>
-          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Cập nhật kỳ này</button>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">${isExp ? 'Số tiền (VND)' : 'Số tiền kỳ này (VND)'}</label>
+            <input id="inst-amount" type="number" required min="0" step="any" value="${inst.amount}" class="${inp}" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Lưu thay đổi</button>
         </form>
       `);
     }
@@ -2321,6 +2485,10 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       if (!inst) return;
       const oldAmount = Number(inst.amount) || 0;
       const newAmount = Number(document.getElementById('inst-amount').value) || 0;
+      if (inst.kind === 'expense') {
+        inst.name = document.getElementById('inst-name').value.trim();
+        inst.category = document.getElementById('inst-category').value;
+      }
       inst.dueDate = document.getElementById('inst-date').value;
       inst.amount = newAmount;
 
@@ -2331,7 +2499,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       saveState();
       closeModal();
       renderApp();
-      showToast(adjusted ? 'Đã cập nhật kỳ trả & điều chỉnh số dư ví' : 'Đã cập nhật số tiền kỳ trả');
+      showToast(adjusted ? 'Đã cập nhật & điều chỉnh số dư ví' : 'Đã cập nhật khoản chi');
     }
 
     // =========================================================================
@@ -2339,6 +2507,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     // =========================================================================
     function instLabel(inst) {
       const name = escapeHtml(inst.name || '');
+      if (inst.kind === 'expense') return `💸 ${name}`;
       if (inst.kind === 'sub') {
         return `🔁 ${name}${inst.totalPeriods ? ` (${inst.periodNumber}/${inst.totalPeriods})` : ''}`;
       }
@@ -2542,14 +2711,12 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
             <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền mỗi tháng (VND)</label>
             <input id="sub-amount" type="number" required min="0" step="any" value="${sub ? sub.amount : ''}" placeholder="300000" class="${inp}" />
           </div>
-${sub ? `
+          ${sub ? `
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Áp dụng giá mới từ ngày</label>
             <input id="sub-effective" type="date" required value="${getTodayStr()}" class="${inp}" />
             <p class="text-[11px] text-slate-400 mt-1">Chỉ cập nhật số tiền cho các kỳ chưa trả từ ngày này trở đi (kỳ cũ hơn vẫn giữ nguyên giá cũ).</p>
-          </div>` 
-          : `
-
+          </div>` : `
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày trừ tiền kỳ tới</label>
@@ -3516,4 +3683,4 @@ ${sub ? `
   </script>
 </body>
 </html>
-Updating website layout and structure
+Applying subscription dates and expense features
