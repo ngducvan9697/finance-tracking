@@ -289,11 +289,18 @@
 
     // Helper: Apply balance / credit debt change when paying or receiving
     // direction: 'out' (chi tiền / thanh toán) | 'in' (nhận tiền / hoàn tiền)
+    // Tiền ròng (thanh khoản) mà 1 tài khoản đóng góp: tiền đang có, hoặc âm dư nợ nếu là thẻ Credit
+    function accountLiquid(acc) {
+      if (!acc) return 0;
+      return acc.type === 'Credit' ? -(Number(acc.used) || 0) : (Number(acc.balance) || 0);
+    }
+
     function applyAccountDelta(accountId, amount, direction) {
       if (!accountId) return false;
       const acc = state.accounts.find(a => a.id === accountId);
       if (!acc) return false;
       const amt = Number(amount) || 0;
+      const liquidBefore = accountLiquid(acc);
       if (acc.type === 'Credit') {
         const curUsed = Number(acc.used) || 0;
         acc.used = Math.max(0, direction === 'out' ? curUsed + amt : curUsed - amt);
@@ -302,7 +309,8 @@
         acc.balance = direction === 'out' ? curBal - amt : curBal + amt;
       }
       acc.updatedAt = getNowDisplayStr();
-      recordAssetSnapshot();
+      // Ghi lại phần biến động THỰC SỰ của tiền ròng (đã tính cả trường hợp bị chặn ở 0 của thẻ Credit)
+      recordAssetSnapshot(accountLiquid(acc) - liquidBefore);
       return true;
     }
 
@@ -348,7 +356,7 @@ function getCapPlugin(name) {
         ['settled', 'settled', 'BOOL'], ['settledDate', 'settled_date', 'TEXT'], ['settledAmount', 'settled_amount', 'REAL'],
         ['accountId', 'account_id', 'TEXT'], ['settledAccountId', 'settled_account_id', 'TEXT']
       ],
-      snapshots: [['at', 'at', 'TEXT'], ['total', 'total', 'REAL'], ['creditDebt', 'credit_debt', 'REAL']]
+      snapshots: [['at', 'at', 'TEXT'], ['total', 'total', 'REAL'], ['creditDebt', 'credit_debt', 'REAL'], ['explained', 'explained', 'REAL']]
     };
 
     function sqlType(t) { return t === 'TEXT' ? 'TEXT' : (t === 'REAL' ? 'REAL' : 'INTEGER'); }
@@ -397,10 +405,87 @@ function getCapPlugin(name) {
       return null;
     }
 
+    // =========================================================================
+    // KIỂM TRA DỮ LIỆU NHẬP (file hỏng không được phép ghi đè dữ liệu đang có)
+    // =========================================================================
+    const SAFE_ID_RE = /^[A-Za-z0-9_.-]{1,80}$/;
+    const BACKUP_KEY = 'vn_finance_backup_before_import_v1';
+
+    function isPlainObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+
+    function isValidDateStr(s) {
+      if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+      const [y, m, d] = s.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+    }
+
+    function isNumLike(v) {
+      return (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)));
+    }
+
+    // Trả về { ok, errors[] }. Chỉ kiểm tra cấu trúc & kiểu, không sửa dữ liệu.
+    function validateImportData(data) {
+      const errors = [];
+      const add = m => { if (errors.length < 8) errors.push(m); };
+      if (!isPlainObj(data)) return { ok: false, errors: ['Nội dung file không phải một đối tượng JSON.'] };
+
+      const SPEC = {
+        accounts:      { required: true,  nums: ['balance', 'limit', 'used'], refs: [] },
+        loans:         { required: true,  reqDates: ['startDate'], reqNums: ['principal', 'termMonths'], nums: ['interestRate', 'monthlyPayment'], refs: ['disbursedAccountId'] },
+        installments:  { required: true,  reqDates: ['dueDate'], reqNums: ['amount'], refs: ['sourceId', 'loanId', 'accountId'] },
+        incomes:       { required: false, optDates: ['date'], reqNums: ['amount'], refs: ['accountId', 'fixedId'] },
+        fixedIncomes:  { required: false, optDates: ['startDate'], reqNums: ['amount'], refs: [] },
+        subscriptions: { required: false, optDates: ['startDate'], reqNums: ['amount'], nums: ['termMonths'], refs: [] },
+        savings:       { required: false, optDates: ['startDate', 'settledDate'], nums: ['monthlyAmount', 'targetAmount', 'termMonths', 'termValue', 'principal', 'interestRate', 'settledAmount'], refs: ['accountId', 'settledAccountId'] },
+        snapshots:     { required: false, reqNums: ['total'], nums: ['creditDebt', 'explained'], refs: [] }
+      };
+      const LABEL = { accounts: 'tài khoản', loans: 'khoản vay', installments: 'kỳ trả', incomes: 'thu nhập', fixedIncomes: 'lương cứng', subscriptions: 'đăng ký', savings: 'tiết kiệm', snapshots: 'mốc tài sản' };
+      const KINDS = ['loan', 'sub', 'saving', 'expense'];
+
+      for (const [table, spec] of Object.entries(SPEC)) {
+        const list = data[table];
+        if (list === undefined || list === null) {
+          if (spec.required) add(`Thiếu danh sách "${table}" (${LABEL[table]}).`);
+          continue;
+        }
+        if (!Array.isArray(list)) { add(`"${table}" phải là một danh sách.`); continue; }
+        if (list.length > 50000) { add(`"${table}" có quá nhiều dòng (${list.length}).`); continue; }
+        const seen = new Set();
+        list.forEach((row, idx) => {
+          const where = `${LABEL[table]} #${idx + 1}`;
+          if (!isPlainObj(row)) { add(`${where}: không phải một đối tượng.`); return; }
+          if (row.id !== undefined && row.id !== null) {
+            if (typeof row.id !== 'string' || !SAFE_ID_RE.test(row.id)) add(`${where}: mã id không hợp lệ (chỉ cho phép chữ, số, _ - .).`);
+            else if (seen.has(row.id)) add(`${where}: trùng mã id "${row.id}".`);
+            else seen.add(row.id);
+          }
+          (spec.refs || []).forEach(k => {
+            const v = row[k];
+            if (v !== undefined && v !== null && v !== '' && (typeof v !== 'string' || !SAFE_ID_RE.test(v))) add(`${where}: trường ${k} không hợp lệ.`);
+          });
+          (spec.reqDates || []).forEach(k => { if (!isValidDateStr(row[k])) add(`${where}: thiếu hoặc sai ngày "${k}" (cần dạng YYYY-MM-DD).`); });
+          (spec.optDates || []).forEach(k => {
+            const v = row[k];
+            if (v !== undefined && v !== null && v !== '' && !isValidDateStr(v)) add(`${where}: sai ngày "${k}" (cần dạng YYYY-MM-DD).`);
+          });
+          (spec.reqNums || []).forEach(k => { if (!isNumLike(row[k])) add(`${where}: "${k}" phải là số.`); });
+          (spec.nums || []).forEach(k => {
+            const v = row[k];
+            if (v !== undefined && v !== null && v !== '' && !isNumLike(v)) add(`${where}: "${k}" phải là số.`);
+          });
+          if (table === 'installments' && row.kind !== undefined && row.kind !== null && !KINDS.includes(row.kind)) add(`${where}: loại "${row.kind}" không hợp lệ.`);
+          if (table === 'snapshots' && !(typeof row.at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(row.at))) add(`${where}: thiếu thời điểm "at".`);
+          if (table === 'accounts' && row.type !== undefined && row.type !== null && typeof row.type !== 'string') add(`${where}: loại tài khoản không hợp lệ.`);
+        });
+      }
+      return { ok: errors.length === 0, errors };
+    }
+
     // Chuẩn hóa dữ liệu (dữ liệu cũ, file JSON cũ, thiếu trường...)
     function normalizeState(s) {
       s = s || {};
-      const arr = v => Array.isArray(v) ? v : [];
+      const arr = v => Array.isArray(v) ? v.filter(isPlainObj) : [];
       const out = {
         accounts: arr(s.accounts),
         loans: arr(s.loans),
@@ -411,14 +496,36 @@ function getCapPlugin(name) {
         savings: arr(s.savings),
         snapshots: arr(s.snapshots).filter(x => x && x.at).sort((a, b) => String(a.at).localeCompare(String(b.at)))
       };
+      // Mọi dòng đều phải có id duy nhất dạng chuỗi
+      for (const t of ['accounts', 'loans', 'installments', 'incomes', 'fixedIncomes', 'subscriptions', 'savings', 'snapshots']) {
+        const seen = new Set();
+        out[t].forEach(o => {
+          let id = (o.id === undefined || o.id === null) ? '' : String(o.id);
+          if (!id || seen.has(id)) id = uid(t.slice(0, 4));
+          o.id = id;
+          seen.add(id);
+        });
+      }
+      const str = v => (v === undefined || v === null) ? '' : String(v);
+      const num = v => Number(v) || 0;
+      out.accounts.forEach(a => {
+        a.name = str(a.name); a.type = a.type ? String(a.type) : 'Tiền mặt'; a.updatedAt = str(a.updatedAt);
+        a.balance = num(a.balance); a.limit = num(a.limit); a.used = num(a.used);
+      });
       out.loans.forEach(l => {
         if (!l.rateUnit) l.rateUnit = 'year';
         l.disbursedAccountId = l.disbursedAccountId || '';
+        l.name = str(l.name); l.lender = str(l.lender); l.startDate = str(l.startDate);
+        l.principal = num(l.principal); l.interestRate = num(l.interestRate);
+        l.termMonths = num(l.termMonths); l.monthlyPayment = num(l.monthlyPayment);
+        l.calcMode = l.calcMode || 'pmt';
       });
-      out.subscriptions.forEach(sub => { sub.active = sub.active !== false; sub.termMonths = Number(sub.termMonths) || 0; sub.note = sub.note || ''; });
-      out.incomes.forEach(inc => { inc.accountId = inc.accountId || ''; inc.fixedId = inc.fixedId || ''; });
-      out.fixedIncomes.forEach(f => { f.active = f.active !== false; f.lastGenMonth = f.lastGenMonth || ''; });
+      out.subscriptions.forEach(sub => { sub.name = str(sub.name); sub.startDate = str(sub.startDate); sub.amount = num(sub.amount); sub.active = sub.active !== false; sub.termMonths = Number(sub.termMonths) || 0; sub.note = sub.note || ''; });
+      out.incomes.forEach(inc => { inc.accountId = inc.accountId || ''; inc.fixedId = inc.fixedId || ''; inc.date = str(inc.date); inc.source = str(inc.source); inc.amount = num(inc.amount); inc.received = !!inc.received; });
+      out.fixedIncomes.forEach(f => { f.source = str(f.source); f.amount = num(f.amount); f.startDate = str(f.startDate); f.active = f.active !== false; f.lastGenMonth = f.lastGenMonth || ''; });
       out.savings.forEach(sv => {
+        sv.name = str(sv.name); sv.startDate = str(sv.startDate);
+        sv.monthlyAmount = num(sv.monthlyAmount); sv.targetAmount = num(sv.targetAmount);
         sv.kind = sv.kind || 'recurring'; // 'recurring' | 'deposit'
         sv.freq = sv.freq || 'month';     // 'month' | 'year' (cho recurring)
         sv.termUnit = sv.termUnit || (sv.freq === 'year' ? 'year' : 'month');
@@ -434,6 +541,9 @@ function getCapPlugin(name) {
         sv.settledAccountId = sv.settledAccountId || '';
       });
       out.snapshots.forEach(sn => {
+        sn.at = String(sn.at);
+        // explained: tổng biến động tiền ròng đã được ghi chép (null = mốc cũ, chưa có thông tin)
+        sn.explained = (sn.explained === undefined || sn.explained === null || sn.explained === '' || !isFinite(Number(sn.explained))) ? null : Number(sn.explained);
         sn.total = Number(sn.total) || 0;
         if (sn.creditDebt === undefined || sn.creditDebt === null) sn.creditDebt = 0;
         else sn.creditDebt = Number(sn.creditDebt) || 0;
@@ -448,19 +558,26 @@ function getCapPlugin(name) {
         delete x.loanId;
         delete x.loanName;
         if (x.totalPeriods === undefined) x.totalPeriods = null;
+        x.dueDate = typeof x.dueDate === 'string' ? x.dueDate : '';
+        x.amount = Number(x.amount) || 0;
+        x.paid = !!x.paid;
+        x.name = (x.name === undefined || x.name === null) ? '' : String(x.name);
         x.accountId = x.accountId || '';
         x.category = x.category || '';
+        x.sourceId = (x.sourceId === undefined || x.sourceId === null) ? '' : String(x.sourceId);
         return x;
       });
       return out;
     }
 
     const Store = {
-      backend: 'local', // 'sqlite' | 'local'
+      backend: 'local', // 'sqlite' | 'local' | 'failed' (SQLite lỗi: chặn ghi, chờ người dùng quyết định)
       plugin: null,
       initError: null,
 
       async init() {
+        if (this.tempMode || (this.plugin && this.backend === 'sqlite')) return; // đã khởi tạo
+        this.initError = null;
         const cap = window.Capacitor;
         if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return;
         try {
@@ -479,6 +596,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
             'ALTER TABLE "incomes" ADD COLUMN "account_id" TEXT;',
             'ALTER TABLE "incomes" ADD COLUMN "fixed_id" TEXT;',
             'ALTER TABLE "snapshots" ADD COLUMN "credit_debt" REAL;',
+            'ALTER TABLE "snapshots" ADD COLUMN "explained" REAL;',
             'ALTER TABLE "savings" ADD COLUMN "kind" TEXT;',
             'ALTER TABLE "savings" ADD COLUMN "freq" TEXT;',
             'ALTER TABLE "savings" ADD COLUMN "term_unit" TEXT;',
@@ -501,8 +619,15 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           console.error('Không mở được SQLite:', e);
           this.initError = e;
           this.plugin = null;
-          this.backend = 'local';
+          this.backend = 'failed';
         }
+      },
+
+      // Người dùng chủ động chọn chạy bằng bộ nhớ tạm (localStorage) khi SQLite lỗi
+      useTemporary() {
+        this.backend = 'local';
+        this.plugin = null;
+        this.tempMode = true;
       },
 
       async readAll() {
@@ -541,11 +666,18 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       },
 
       async load() {
+        if (this.backend === 'failed') return null;
         const localExisting = readLocalStorageState();
         if (this.backend === 'sqlite') {
           try {
             if (await this.getMeta('initialized')) {
               return normalizeState(await this.readAll());
+            }
+            // Chưa có cờ 'initialized' nhưng DB đã có dữ liệu (lần khởi tạo trước bị gián đoạn): giữ dữ liệu, không ghi đè.
+            const existingRows = await this.readAll();
+            if (Object.values(existingRows).some(rows => rows.length > 0)) {
+              await this.setMeta('initialized', '1');
+              return normalizeState(existingRows);
             }
             const isSample = !localExisting;
             const initial = normalizeState(localExisting || buildSampleData());
@@ -556,8 +688,9 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           } catch (e) {
             console.error('Lỗi đọc SQLite:', e);
             this.initError = e;
-            this.backend = 'local';
+            this.backend = 'failed';
             this.plugin = null;
+            return null;
           }
         }
         if (!localExisting) setUsingSampleData(true);
@@ -568,10 +701,12 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     let saveTimer = null;
     let writeChain = Promise.resolve();
 
+    let _suppressSave = false; // bật khi chạy thử (dry-run) dữ liệu nhập: không được ghi gì
+
     function flushState() {
       clearTimeout(saveTimer);
       saveTimer = null;
-      if (Store.backend !== 'sqlite') return writeChain;
+      if (_suppressSave || Store.backend !== 'sqlite') return writeChain;
       const snapshot = JSON.parse(JSON.stringify(state));
       writeChain = writeChain
         .then(() => Store.writeAll(snapshot))
@@ -581,6 +716,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
 
     // Lưu dữ liệu (SQLite trên Android, localStorage trên trình duyệt)
     function saveState() {
+      if (_suppressSave || Store.backend === 'failed') return; // SQLite lỗi: tuyệt đối không ghi đè dữ liệu
       if (Store.backend === 'sqlite') {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(flushState, 100);
@@ -737,7 +873,10 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     }
 
     // Gom tối đa 1 snapshot/ngày để tránh phình dữ liệu & tối ưu tốc độ ghi SQLite
-    function recordAssetSnapshot() {
+    // explained = biến động tiền ròng đã được app ghi chép (trả nợ, nhận lương, chuyển khoản...).
+    // Sửa số dư thủ công / Chốt số dư không có "explained" => phần chênh được coi là chi/thu ngoài ghi chép.
+    function recordAssetSnapshot(explained = 0) {
+      const exp = Number(explained) || 0;
       const stamp = nowStamp();
       const todayKey = stamp.slice(0, 10);
       const total = totalAssetsNow();
@@ -751,14 +890,17 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         }
       }
       if (existingIdx !== -1) {
+        const old = state.snapshots[existingIdx];
+        const oldExp = (typeof old.explained === 'number' && isFinite(old.explained)) ? old.explained : null;
         state.snapshots[existingIdx] = {
-          ...state.snapshots[existingIdx],
+          ...old,
           at: stamp,
           total,
-          creditDebt
+          creditDebt,
+          explained: oldExp === null ? null : oldExp + exp
         };
       } else {
-        state.snapshots.push({ id: uid('snap'), at: stamp, total, creditDebt });
+        state.snapshots.push({ id: uid('snap'), at: stamp, total, creditDebt, explained: exp });
       }
     }
 
@@ -793,6 +935,17 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       const items = state.installments.filter(i => i.dueDate.slice(0, 7) === monthKey);
       const sum = l => l.reduce((s, i) => s + (Number(i.amount) || 0), 0);
       const paid = sum(items.filter(i => i.paid));
+      // Chỉ khoản trả có trừ tài khoản mới làm tiền ròng thay đổi
+      const paidLinked = sum(items.filter(i => i.paid && i.accountId));
+
+      // Chế độ nhật ký: nếu mọi mốc trong khoảng (prev, last] đều có 'explained' thì dùng nó
+      let explainedSum = null;
+      if (last && prev) {
+        const range = snaps.slice(snaps.indexOf(prev) + 1, snaps.indexOf(last) + 1);
+        if (range.length && range.every(s => typeof s.explained === 'number' && isFinite(s.explained))) {
+          explainedSum = range.reduce((s, x) => s + x.explained, 0);
+        }
+      }
 
       // Thu nhập đã nhận trong tháng
       const receivedIncome = state.incomes
@@ -815,7 +968,13 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
 
       // Suy ra chi tiêu phát sinh: (L_đầu + Thu_nhận + Tất_toán_sổ + Giải_ngân_vay - Chi_cố_định - Mở_sổ) - L_cuối
       // Nếu > 0: chi tiêu cho các khoản khác; nếu < 0: thu nhập ngoài ghi chép
-      const otherExpense = (net !== null) ? (receivedIncome + depositIn + loanIn - paid - depositOut - net) : null;
+      let otherExpense = null;
+      if (net !== null) {
+        otherExpense = explainedSum !== null
+          ? (explainedSum - net)
+          : (receivedIncome + depositIn + loanIn - paidLinked - depositOut - net);
+        if (Math.abs(otherExpense) < 0.5) otherExpense = 0;
+      }
 
       return {
         monthKey, last, prev, lastNet, prevNet, net,
@@ -824,7 +983,10 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         depositIn,
         loanIn,
         otherExpense,
+        journal: explainedSum !== null,
+        explained: explainedSum,
         paid,
+        paidLinked,
         total: sum(items),
         unpaid: sum(items.filter(i => !i.paid)),
         count: items.length,
@@ -978,6 +1140,36 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     // =========================================================================
     // FINANCIAL CALCULATIONS (KPI ENGINE)
     // =========================================================================
+
+    // Phần GỐC của từng kỳ (kỳ 1..n) theo cách tính của khoản vay
+    function loanPrincipalParts(loan, n) {
+      const P = Number(loan.principal) || 0;
+      n = Math.max(1, Math.round(Number(n) || 1));
+      const rate = Number(loan.interestRate) || 0;
+      const annual = loan.rateUnit === 'month' ? rate * 12 : rate;
+      const parts = [];
+      if ((loan.calcMode || 'pmt') === 'pmt' && annual > 0) {
+        const r = annual / 100 / 12;
+        const denom = Math.pow(1 + r, n) - 1;
+        for (let k = 1; k <= n; k++) parts.push(P * r * Math.pow(1 + r, k - 1) / denom);
+      } else {
+        for (let k = 1; k <= n; k++) parts.push(P / n); // flat / trả tay / lãi 0%: gốc chia đều
+      }
+      return parts;
+    }
+
+    // Dư nợ gốc còn lại = tổng phần gốc của các kỳ chưa trả
+    function loanRemainingPrincipal(loan, insts) {
+      const n = Number(loan.termMonths) || insts.length || 1;
+      const parts = loanPrincipalParts(loan, n);
+      let remaining = 0;
+      insts.forEach((inst, idx) => {
+        if (inst.paid) return;
+        const pn = Number(inst.periodNumber) || (idx + 1);
+        remaining += parts[pn - 1] !== undefined ? parts[pn - 1] : (Number(loan.principal) || 0) / n;
+      });
+      return Math.max(0, remaining);
+    }
     function computeKPIs() {
       const curMonth = getCurrentMonthKey();
       const sumAmt = list => list.reduce((s, i) => s + (Number(i.amount) || 0), 0);
@@ -1017,8 +1209,17 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         .filter(sv => sv.kind === 'deposit' && !sv.settled)
         .reduce((s, sv) => s + (Number(sv.principal) || 0), 0);
 
-      // 7. Tài sản ròng (Net Worth) = Tiền đang có + Sổ tiết kiệm đang gửi - Nợ Credit - Nợ dài hạn
-      const netWorth = totalCash + activeDepositsPrincipal - totalCreditDebt - totalLongTermDebt;
+      // 7. Tài sản ròng (Net Worth) = Tiền đang có + Sổ tiết kiệm đang gửi + Tiết kiệm định kỳ đã gửi
+      //    - Nợ Credit - Dư nợ GỐC còn lại của khoản vay (lãi tương lai chưa phát sinh nên không tính)
+      const loanIds = new Set(state.loans.map(l => l.id));
+      let loanPrincipalRemaining = 0;
+      state.loans.forEach(l => {
+        loanPrincipalRemaining += loanRemainingPrincipal(l, state.installments.filter(i => i.kind === 'loan' && i.sourceId === l.id));
+      });
+      // Kỳ vay mồ côi (khoản vay đã mất): giữ cách tính cũ (toàn bộ số tiền còn lại)
+      loanPrincipalRemaining += sumAmt(state.installments.filter(i => i.kind === 'loan' && !i.paid && !loanIds.has(i.sourceId)));
+      const recurringSavedAssets = sumAmt(state.installments.filter(i => i.kind === 'saving' && i.paid && i.accountId));
+      const netWorth = totalCash + activeDepositsPrincipal + recurringSavedAssets - totalCreditDebt - loanPrincipalRemaining;
 
       // 8. Thu nhập tháng này
       const monthIncomes = state.incomes.filter(inc => inc.date && inc.date.slice(0, 7) === curMonth);
@@ -1045,6 +1246,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         expenseThisMonth,
         totalOutThisMonth,
         totalLongTermDebt,
+        loanPrincipalRemaining,
         netAvailableThisMonth,
         netWorth,
         totalIncomeThisMonth,
@@ -1107,18 +1309,25 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         btn.classList.toggle('text-slate-500', !isActive);
       });
 
-      updateHeader();
       renderApp();
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
     function switchPlanSubTab(subTab) {
       currentPlanSubTab = subTab;
-      updateHeader();
       renderApp();
     }
 
     function renderApp() {
+      try {
+        renderAppInner();
+      } catch (err) {
+        console.error('Lỗi hiển thị:', err);
+        showRecovery('render', err);
+      }
+    }
+
+    function renderAppInner() {
       updateHeader();
       const container = document.getElementById('app-content');
       if (currentTab === 'dashboard') container.innerHTML = renderDashboard();
@@ -1185,8 +1394,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
               <p class="text-base font-bold mt-0.5 ${kpi.netWorth < 0 ? 'text-amber-300' : 'text-emerald-300'}">${formatVND(kpi.netWorth)}</p>
             </div>
             <div class="text-right">
-              <p class="text-[10px] text-slate-400">Sau khi trừ toàn bộ</p>
-              <p class="text-[10px] text-slate-400">nợ Credit & vay dài hạn</p>
+              <p class="text-[10px] text-slate-400">Đã trừ nợ Credit &</p>
+              <p class="text-[10px] text-slate-400">dư nợ gốc khoản vay</p>
             </div>
           </div>
         </section>
@@ -1225,7 +1434,9 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
               </span>
             </div>
             <p class="text-[10px] text-slate-500 mt-1">
-              Thu nhận (${formatVND(ms.receivedIncome)})${ms.depositIn > 0 ? ` + Tất toán sổ (${formatVND(ms.depositIn)})` : ''}${ms.loanIn > 0 ? ` + Giải ngân vay (${formatVND(ms.loanIn)})` : ''} − Chi cố định (${formatVND(ms.paid)})${ms.depositOut > 0 ? ` − Mở sổ (${formatVND(ms.depositOut)})` : ''} − Biến động (${ms.net >= 0 ? '+' : '−'}${formatVND(Math.abs(ms.net))})
+              ${ms.journal
+                ? `Đã ghi chép trong app (${ms.explained >= 0 ? '+' : '−'}${formatVND(Math.abs(ms.explained))}: thu nhập, trả nợ, giải ngân, chuyển khoản…) − Biến động thực tế (${ms.net >= 0 ? '+' : '−'}${formatVND(Math.abs(ms.net))}). Phần chênh là tiền thay đổi mà bạn chưa ghi vào app.`
+                : `Thu nhận (${formatVND(ms.receivedIncome)})${ms.depositIn > 0 ? ` + Tất toán sổ (${formatVND(ms.depositIn)})` : ''}${ms.loanIn > 0 ? ` + Giải ngân vay (${formatVND(ms.loanIn)})` : ''} − Chi cố định đã trừ ví (${formatVND(ms.paidLinked)})${ms.depositOut > 0 ? ` − Mở sổ (${formatVND(ms.depositOut)})` : ''} − Biến động (${ms.net >= 0 ? '+' : '−'}${formatVND(Math.abs(ms.net))})`}
             </p>
           </div>` : ''}
 
@@ -2062,13 +2273,16 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       const used = type === 'Credit' ? (Number(document.getElementById('acc-used').value) || 0) : 0;
       const updatedAt = getNowDisplayStr();
 
+      let explainedDelta = 0; // sửa số dư tay = không ghi chép; thêm tài khoản mới = số dư ban đầu là có ghi chép
       if (editId) {
         const idx = state.accounts.findIndex(a => a.id === editId);
         if (idx !== -1) state.accounts[idx] = { ...state.accounts[idx], name, type, balance, limit, used, updatedAt };
       } else {
-        state.accounts.push({ id: uid('acc'), name, type, balance, limit, used, updatedAt });
+        const newAcc = { id: uid('acc'), name, type, balance, limit, used, updatedAt };
+        state.accounts.push(newAcc);
+        explainedDelta = accountLiquid(newAcc);
       }
-      recordAssetSnapshot();
+      recordAssetSnapshot(explainedDelta);
       saveState();
       closeModal();
       renderApp();
@@ -2088,8 +2302,9 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     }
 
     function deleteAccount(id) {
+      const removed = state.accounts.find(a => a.id === id);
       state.accounts = state.accounts.filter(a => a.id !== id);
-      recordAssetSnapshot();
+      recordAssetSnapshot(-accountLiquid(removed));
       saveState();
       closeModal();
       renderApp();
@@ -2156,6 +2371,13 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       const toAcc = state.accounts.find(a => a.id === toId);
       if (!fromAcc || !toAcc) return;
 
+      // Trả thẻ Credit không được vượt quá dư nợ (nếu không, tiền bị trừ ở ví nhưng nợ chỉ về 0 => mất tiền)
+      if (toAcc.type === 'Credit' && amount > (Number(toAcc.used) || 0)) {
+        showToast(`Số tiền vượt dư nợ thẻ (${formatVND(toAcc.used)}). Hãy nhập tối đa bằng dư nợ.`);
+        return;
+      }
+      const liquidBefore = accountLiquid(fromAcc) + accountLiquid(toAcc);
+
       const updatedAt = getNowDisplayStr();
       fromAcc.balance = (Number(fromAcc.balance) || 0) - amount;
       fromAcc.updatedAt = updatedAt;
@@ -2167,7 +2389,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       }
       toAcc.updatedAt = updatedAt;
 
-      recordAssetSnapshot();
+      recordAssetSnapshot(accountLiquid(fromAcc) + accountLiquid(toAcc) - liquidBefore);
       saveState();
       closeModal();
       renderApp();
@@ -3713,6 +3935,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
 
     // --- Backup / Export / Import / Reset ---
     function openBackupModal() {
+      const bk = readBackup();
+      const bkAt = bk && bk.at ? new Date(bk.at).toLocaleString('vi-VN') : '';
       openModal('Sao lưu & Khôi phục dữ liệu', `
         <p class="text-xs text-slate-500 leading-relaxed">Dữ liệu hiện được lưu tự động trên thiết bị này. Bạn nên xuất file JSON định kỳ để sao lưu hoặc chuyển sang điện thoại khác.</p>
         <div class="space-y-2.5 pt-1">
@@ -3722,43 +3946,39 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           <button onclick="document.getElementById('json-file-input').click()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm flex items-center justify-center gap-2">
             <span>⬆️ Nhập dữ liệu từ file (.json)</span>
           </button>
+          ${bk ? `
+          <button onclick="openRestoreBackupModal()" class="w-full py-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-sm border border-amber-200">
+            ↩️ Khôi phục bản trước đó (${escapeHtml(bkAt)})
+          </button>` : ''}
         </div>
       `);
     }
 
-    async function exportJSON() {
-      const json = JSON.stringify(state, null, 2);
-      const fileName = `tai-chinh-ca-nhan-${getTodayStr()}.json`;
+    // Lưu / chia sẻ 1 file văn bản: Android dùng Filesystem + Share, trình duyệt tải trực tiếp
+    async function shareTextFile(text, fileName) {
       const cap = window.Capacitor;
-
-     if (cap && cap.isNativePlatform && cap.isNativePlatform()) {
-  try {
-    const Filesystem = getCapPlugin('Filesystem');
-    const Share = getCapPlugin('Share');
-    if (!Filesystem || !Share) throw new Error('Thiếu plugin Filesystem/Share');
-
-    const res = await Filesystem.writeFile({
-      path: fileName,
-      data: json,
-      directory: 'CACHE',
-      encoding: 'utf8'
-    });
-    closeModal();
-    await Share.share({
-      title: 'Sao lưu tài chính',
-      text: 'File sao lưu dữ liệu tài chính cá nhân',
-      url: res.uri,
-      files: [res.uri],
-      dialogTitle: 'Lưu hoặc gửi file sao lưu'
-    });
-  } catch (err) {
-    if (err && /cancel/i.test(String(err.message || err))) return;
-    alert('Lỗi xuất file: ' + (err?.message || err));
-  }
-  return;
-}
-
-      const blob = new Blob([json], { type: 'application/json' });
+      if (cap && cap.isNativePlatform && cap.isNativePlatform()) {
+        try {
+          const Filesystem = getCapPlugin('Filesystem');
+          const Share = getCapPlugin('Share');
+          if (!Filesystem || !Share) throw new Error('Thiếu plugin Filesystem/Share');
+          const res = await Filesystem.writeFile({ path: fileName, data: text, directory: 'CACHE', encoding: 'utf8' });
+          closeModal();
+          await Share.share({
+            title: 'Sao lưu tài chính',
+            text: 'File sao lưu dữ liệu tài chính cá nhân',
+            url: res.uri,
+            files: [res.uri],
+            dialogTitle: 'Lưu hoặc gửi file sao lưu'
+          });
+          return true;
+        } catch (err) {
+          if (err && /cancel/i.test(String(err.message || err))) return false;
+          showToast('Lỗi xuất file: ' + (err && err.message ? err.message : err));
+          return false;
+        }
+      }
+      const blob = new Blob([text], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -3769,6 +3989,75 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       URL.revokeObjectURL(url);
       closeModal();
       showToast('Đã tải xuống file sao lưu JSON');
+      return true;
+    }
+
+    async function exportJSON() {
+      return shareTextFile(JSON.stringify(state, null, 2), `tai-chinh-ca-nhan-${getTodayStr()}.json`);
+    }
+
+    // ---- Bản sao lưu tự động (trước khi nhập / xóa) ----
+    function readBackup() {
+      try {
+        const raw = localStorage.getItem(BACKUP_KEY);
+        if (!raw) return null;
+        const b = JSON.parse(raw);
+        return (b && isPlainObj(b.state)) ? b : null;
+      } catch (e) { return null; }
+    }
+
+    function saveBackupSnapshot(st, label) {
+      try {
+        localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: new Date().toISOString(), label: label || '', sample: isUsingSampleData(), state: st }));
+        return true;
+      } catch (e) {
+        console.error('Không tạo được bản sao lưu tự động:', e);
+        return false;
+      }
+    }
+
+    function stateCounts(st) {
+      return `${(st.accounts || []).length} tài khoản • ${(st.loans || []).length} khoản vay • ${(st.installments || []).length} kỳ trả • ${(st.incomes || []).length} thu nhập • ${(st.subscriptions || []).length} đăng ký • ${(st.savings || []).length} tiết kiệm`;
+    }
+
+    // Chạy thử dữ liệu ứng viên (tính toán + dựng toàn bộ màn hình) mà KHÔNG ghi gì. Trả về lỗi nếu có.
+    function dryRunState(candidate) {
+      const prev = state;
+      _suppressSave = true;
+      try {
+        state = candidate;
+        ensureSubscriptionInstallments();
+        ensureFixedIncomes();
+        ensureAssetBaseline();
+        computeKPIs();
+        monthSummary(getCurrentMonthKey());
+        renderDashboard();
+        renderAccounts();
+        renderLoans();
+        renderSubscriptions();
+        renderSavings();
+        renderSchedule();
+        renderIncome();
+        return null;
+      } catch (err) {
+        return err;
+      } finally {
+        state = prev;
+        _suppressSave = false;
+      }
+    }
+
+    let pendingImport = null;
+
+    function showImportErrors(errors) {
+      pendingImport = null;
+      openModal('Không thể nhập file này', `
+        <p class="text-sm text-slate-600 leading-relaxed">File có vấn đề nên <b>chưa có gì bị thay đổi</b>, dữ liệu hiện tại của bạn vẫn an toàn.</p>
+        <ul class="mt-2 space-y-1 text-xs text-rose-700 list-disc pl-4">
+          ${errors.map(e => `<li>${escapeHtml(e)}</li>`).join('')}
+        </ul>
+        <button onclick="closeModal()" class="mt-3 w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">Đóng</button>
+      `);
     }
 
     function handleImportJSON(e) {
@@ -3776,27 +4065,108 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       if (!file) return;
       const reader = new FileReader();
       reader.onload = function(evt) {
+        let parsed;
         try {
-          const parsed = JSON.parse(evt.target.result);
-          if (!parsed || !Array.isArray(parsed.accounts) || !Array.isArray(parsed.loans) || !Array.isArray(parsed.installments)) {
-            throw new Error('Invalid format');
-          }
-          state = normalizeState(parsed);
-          setUsingSampleData(false);
-          localStorage.setItem(GUIDE_SEEN_KEY, '1');
-          ensureSubscriptionInstallments();
-          ensureFixedIncomes();
-          ensureAssetBaseline();
-          saveState();
-          closeModal();
-          renderApp();
-          showToast('Đã khôi phục dữ liệu thành công!');
+          parsed = JSON.parse(evt.target.result);
         } catch (err) {
-          showToast('File JSON không hợp lệ.');
+          showImportErrors(['File không phải JSON hợp lệ.']);
+          return;
         }
+        const check = validateImportData(parsed);
+        if (!check.ok) { showImportErrors(check.errors); return; }
+
+        let candidate;
+        try {
+          candidate = normalizeState(JSON.parse(JSON.stringify(parsed)));
+        } catch (err) {
+          showImportErrors(['Không chuẩn hóa được dữ liệu: ' + (err && err.message ? err.message : err)]);
+          return;
+        }
+        const trialErr = dryRunState(candidate);
+        if (trialErr) {
+          showImportErrors(['Dữ liệu không hiển thị được: ' + (trialErr && trialErr.message ? trialErr.message : trialErr)]);
+          return;
+        }
+
+        pendingImport = candidate;
+        openModal('Xác nhận nhập dữ liệu', `
+          <p class="text-sm text-slate-600 leading-relaxed">File hợp lệ. Dữ liệu hiện tại sẽ được <b>thay thế hoàn toàn</b>. Bản hiện tại được tự động lưu lại để bạn khôi phục nếu cần.</p>
+          <div class="mt-2 space-y-1.5 text-xs">
+            <div class="bg-slate-50 rounded-xl p-2.5"><b>Hiện tại:</b> ${escapeHtml(stateCounts(state))}</div>
+            <div class="bg-emerald-50 rounded-xl p-2.5"><b>Trong file:</b> ${escapeHtml(stateCounts(candidate))}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 pt-3">
+            <button onclick="pendingImport = null; closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Hủy</button>
+            <button onclick="confirmImport()" class="py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Nhập dữ liệu</button>
+          </div>
+        `);
       };
+      reader.onerror = function() { showImportErrors(['Không đọc được file.']); };
       reader.readAsText(file);
       e.target.value = '';
+    }
+
+    function confirmImport() {
+      if (!pendingImport) return;
+      const candidate = pendingImport;
+      pendingImport = null;
+      const prev = state;
+      // Dữ liệu mẫu không đáng giữ; còn dữ liệu thật thì BẮT BUỘC có bản dự phòng trước khi thay
+      if (!isUsingSampleData() && !saveBackupSnapshot(prev, 'trước khi nhập')) {
+        closeModal();
+        showToast('Không tạo được bản sao lưu tự động nên đã hủy nhập để an toàn.');
+        return;
+      }
+      try {
+        state = candidate;
+        setUsingSampleData(false);
+        localStorage.setItem(GUIDE_SEEN_KEY, '1');
+        ensureAssetBaseline();
+        saveState();
+        closeModal();
+        renderApp();
+        showToast('Đã nhập dữ liệu. Có thể khôi phục bản cũ trong Sao lưu.');
+      } catch (err) {
+        console.error('Nhập dữ liệu thất bại, hoàn tác:', err);
+        state = prev;
+        saveState();
+        closeModal();
+        renderApp();
+        showToast('Nhập thất bại, đã giữ nguyên dữ liệu cũ.');
+      }
+    }
+
+    function openRestoreBackupModal() {
+      const bk = readBackup();
+      if (!bk) { showToast('Chưa có bản sao lưu tự động.'); return; }
+      openModal('Khôi phục bản trước đó', `
+        <p class="text-sm text-slate-600 leading-relaxed">Bản lưu lúc <b>${escapeHtml(new Date(bk.at).toLocaleString('vi-VN'))}</b> ${bk.label ? `(${escapeHtml(bk.label)})` : ''}:</p>
+        <div class="mt-2 bg-slate-50 rounded-xl p-2.5 text-xs">${escapeHtml(stateCounts(bk.state))}</div>
+        <p class="text-[11px] text-slate-400 mt-2">Dữ liệu hiện tại sẽ được giữ lại làm bản sao lưu để bạn quay lại nếu muốn.</p>
+        <div class="grid grid-cols-2 gap-2.5 pt-3">
+          <button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Hủy</button>
+          <button onclick="restoreBackup()" class="py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm">Khôi phục</button>
+        </div>
+      `);
+    }
+
+    function restoreBackup() {
+      const bk = readBackup();
+      if (!bk) return;
+      let candidate;
+      try { candidate = normalizeState(JSON.parse(JSON.stringify(bk.state))); }
+      catch (err) { showToast('Bản sao lưu bị hỏng, không khôi phục được.'); return; }
+      const trialErr = dryRunState(candidate);
+      if (trialErr) { showToast('Bản sao lưu không dùng được: ' + (trialErr.message || trialErr)); return; }
+      const prev = state;
+      const wasSample = isUsingSampleData();
+      if (!wasSample) saveBackupSnapshot(prev, 'trước khi khôi phục'); // hoán đổi: có thể quay lại
+      state = candidate;
+      setUsingSampleData(!!bk.sample);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã khôi phục bản sao lưu.');
     }
 
     function confirmResetSample() {
@@ -3827,6 +4197,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     }
 
     function clearAllData() {
+      if (!isUsingSampleData()) saveBackupSnapshot(state, 'trước khi xóa sạch');
       state = normalizeState({});
       setUsingSampleData(false);
       localStorage.setItem(GUIDE_SEEN_KEY, '1');
@@ -3841,6 +4212,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     }
 
     function resetSampleData() {
+      if (!isUsingSampleData()) saveBackupSnapshot(state, 'trước khi đặt lại dữ liệu mẫu');
       state = normalizeState(buildSampleData());
       setUsingSampleData(true);
       ensureAssetBaseline();
@@ -3855,23 +4227,128 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     }
 
     // =========================================================================
+    // MÀN HÌNH KHÔI PHỤC (lỗi lưu trữ / dữ liệu hỏng): không bao giờ để app trắng trơn
+    // =========================================================================
+    function hideRecovery() {
+      const el = document.getElementById('recovery-screen');
+      if (el) el.remove();
+    }
+
+    function showRecovery(kind, err) {
+      hideRecovery();
+      const detail = escapeHtml(err && err.message ? err.message : String(err || 'Không rõ nguyên nhân'));
+      const backup = readBackup();
+      const isStorage = kind === 'storage';
+      const b = 'w-full py-3 rounded-xl font-bold text-sm ';
+      const el = document.createElement('div');
+      el.id = 'recovery-screen';
+      el.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f8fafc;padding:20px;overflow:auto';
+      el.innerHTML = `
+        <div style="max-width:420px;margin:0 auto" class="space-y-3.5">
+          <div class="text-3xl pt-6">${isStorage ? '🗄️' : '🛟'}</div>
+          <h1 class="text-lg font-extrabold text-slate-900">${isStorage ? 'Không mở được cơ sở dữ liệu' : 'Không hiển thị được dữ liệu'}</h1>
+          <p class="text-sm text-slate-600 leading-relaxed">${isStorage
+            ? 'Dữ liệu của bạn <b>vẫn còn nguyên</b> trên máy. App tạm dừng để không ghi đè lên nó. Hãy đóng hẳn app rồi mở lại; nếu vẫn lỗi, chụp màn hình phần chi tiết bên dưới để được hỗ trợ.'
+            : 'Dữ liệu đang lưu có vấn đề nên màn hình không dựng được. <b>Chưa có gì bị xóa.</b> Bạn nên xuất bản sao lưu trước khi làm bất cứ điều gì khác.'}</p>
+          <details class="bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-500"><summary class="font-semibold cursor-pointer">Chi tiết kỹ thuật</summary><p class="mt-1.5 break-words">${detail}</p></details>
+          <div class="space-y-2.5 pt-1">
+            <button onclick="recoveryRetry()" class="${b}bg-blue-700 hover:bg-blue-800 text-white">🔄 Thử lại</button>
+            ${isStorage ? `
+            <button onclick="recoveryUseTemp()" class="${b}bg-slate-100 hover:bg-slate-200 text-slate-800">Tiếp tục với bộ nhớ tạm (dữ liệu mới sẽ KHÔNG vào cơ sở dữ liệu chính)</button>
+            ` : `
+            <button onclick="recoveryExportRaw()" class="${b}bg-slate-900 text-white">⬇️ Xuất dữ liệu hiện có (.json)</button>
+            ${backup ? `<button onclick="recoveryRestoreBackup()" class="${b}bg-amber-50 text-amber-800 border border-amber-200">↩️ Khôi phục bản sao lưu gần nhất (${escapeHtml(new Date(backup.at).toLocaleString('vi-VN'))})</button>` : ''}
+            <button onclick="recoveryReset(this)" class="${b}bg-rose-50 text-rose-700 border border-rose-200">🗑️ Xóa sạch và bắt đầu lại</button>
+            `}
+          </div>
+        </div>`;
+      document.body.appendChild(el);
+    }
+
+    function recoveryRetry() { location.reload(); }
+
+    function recoveryUseTemp() {
+      Store.useTemporary();
+      hideRecovery();
+      startApp();
+    }
+
+    async function recoveryExportRaw() {
+      let text = '';
+      const hasState = state && ['accounts', 'loans', 'installments', 'incomes', 'subscriptions', 'savings'].some(t => (state[t] || []).length > 0);
+      try { text = hasState ? JSON.stringify(state, null, 2) : (localStorage.getItem(STORAGE_KEY) || ''); } catch (e) { text = ''; }
+      if (!text) { showToast('Không có dữ liệu để xuất.'); return; }
+      await shareTextFile(text, `tai-chinh-du-lieu-goc-${getTodayStr()}.json`);
+    }
+
+    async function recoveryRestoreBackup() {
+      const bk = readBackup();
+      if (!bk) { showToast('Chưa có bản sao lưu.'); return; }
+      let candidate;
+      try { candidate = normalizeState(JSON.parse(JSON.stringify(bk.state))); }
+      catch (err) { showToast('Bản sao lưu bị hỏng.'); return; }
+      const trialErr = dryRunState(candidate);
+      if (trialErr) { showToast('Bản sao lưu cũng không dùng được: ' + (trialErr.message || trialErr)); return; }
+      state = candidate;
+      setUsingSampleData(!!bk.sample);
+      saveState();
+      await flushState();
+      hideRecovery();
+      startApp();
+    }
+
+    let _resetArmed = false;
+    async function recoveryReset(btn) {
+      if (!_resetArmed) {
+        _resetArmed = true;
+        btn.textContent = 'Bấm lần nữa để xác nhận xóa sạch';
+        return;
+      }
+      _resetArmed = false;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) localStorage.setItem('vn_finance_corrupt_raw_v1', raw); // giữ lại bản hỏng trong trường hợp cần cứu
+      } catch (e) { /* bỏ qua */ }
+      state = normalizeState({});
+      setUsingSampleData(false);
+      try { localStorage.setItem(GUIDE_SEEN_KEY, '1'); } catch (e) { /* bỏ qua */ }
+      saveState();
+      await flushState();
+      hideRecovery();
+      startApp();
+    }
+
+    // =========================================================================
     // BOOTSTRAP
     // =========================================================================
-    window.addEventListener('DOMContentLoaded', async () => {
-      await Store.init();
-      state = await Store.load();
-      ensureSubscriptionInstallments();
-      ensureFixedIncomes();
-      ensureAssetBaseline();
-      switchTab('dashboard');
-      if (isUsingSampleData() && !localStorage.getItem(GUIDE_SEEN_KEY)) {
-        openGuideModal(true);
+    async function startApp() {
+      try {
+        await Store.init();
+        if (Store.backend === 'failed') { showRecovery('storage', Store.initError); return; }
+        const loaded = await Store.load();
+        if (Store.backend === 'failed' || !loaded) {
+          showRecovery('storage', Store.initError || new Error('Không đọc được dữ liệu từ cơ sở dữ liệu'));
+          return;
+        }
+        state = loaded;
+        ensureSubscriptionInstallments();
+        ensureFixedIncomes();
+        ensureAssetBaseline();
+        hideRecovery();
+        switchTab('dashboard');
+        if (document.getElementById('recovery-screen')) return; // render lỗi đã dựng màn hình khôi phục
+        if (Store.tempMode) showToast('Đang dùng bộ nhớ tạm: dữ liệu mới không vào cơ sở dữ liệu chính.');
+        if (isUsingSampleData() && !localStorage.getItem(GUIDE_SEEN_KEY)) {
+          openGuideModal(true);
+        }
+      } catch (err) {
+        console.error('Lỗi khởi động:', err);
+        showRecovery('boot', err);
       }
-      // if (Store.initError) showToast('Không mở được SQLite, đang dùng bộ nhớ tạm.');
-      if (Store.initError) alert('Lỗi SQLite: ' + (Store.initError?.message || Store.initError));
-    });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => { window.__appReady = startApp(); });
 
   </script>
 </body>
 </html>
-Tracking loan disbursement account integration

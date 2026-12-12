@@ -23,5 +23,10 @@ Hãy bấm **Sao lưu** trong app cũ để xuất JSON, gỡ app, cài bản m�
 - Vẫn nên **Sao lưu JSON** định kỳ.
 
 ## Sửa app
-Sửa `www/index.html`, đẩy lên GitHub là Actions build lại APK.
-(Nếu thêm class Tailwind mới, cần build lại `www/assets/tailwind.css`.)
+Sửa `docs/index.html` (thư mục `docs/` cũng là bản web trên GitHub Pages), đẩy lên GitHub là Actions build lại APK.
+(Nếu thêm class Tailwind mới mà chưa có trong `docs/assets/tailwind.css`, cần bổ sung vào khối `<style>` trong `index.html` hoặc build lại CSS.)
+
+## An toàn dữ liệu
+- Nhập file JSON được kiểm tra trước; bản hiện tại tự được lưu để khôi phục (Sao lưu > Khôi phục bản trước đó).
+- Nếu SQLite không mở được, app dừng và hỏi, không tự ghi sang bộ nhớ tạm.
+- `versionCode` của APK tự tăng theo số lần chạy CI.
