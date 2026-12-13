@@ -1,0 +1,7 @@
+{
+  "name": "tai-chinh-tests",
+  "private": true,
+  "description": "Kiểm thử tự động cho docs/index.html (jsdom + SQLite giả lập bằng node:sqlite, cần Node 22+)",
+  "scripts": { "test": "node app.test.js" },
+  "devDependencies": { "jsdom": "^24.1.3" }
+}

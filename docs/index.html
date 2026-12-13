@@ -202,6 +202,8 @@
     let dashboardChartMode = 'other'; // 'other' (chi tiêu phát sinh) | 'net' (biến động tiền ròng)
     let currentTab = 'dashboard';
     let currentPlanSubTab = 'loans';  // 'loans' | 'subs' | 'savings'
+    let scheduleShowPast = false;
+    let scheduleMonthsShown = 12;
     let scheduleFilterStatus = 'all'; // 'all' | 'unpaid' | 'paid'
     let scheduleFilterLoanId = 'all'; // id của khoản vay / subscription / tiết kiệm đang lọc
     let scheduleFilterKind = 'all';   // 'all' | 'loan' | 'sub' | 'saving'
@@ -1793,6 +1795,15 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       });
       const monthKeys = Object.keys(groups).sort();
 
+      // Chỉ dựng một cửa sổ tháng (mặc định 12 tháng từ tháng chưa trả sớm nhất / tháng này) để khoản vay dài hạn không làm app chậm
+      const curKey = getCurrentMonthKey();
+      let firstIdx = monthKeys.findIndex(k => k >= curKey || groups[k].some(i => !i.paid));
+      if (firstIdx < 0) firstIdx = Math.max(0, monthKeys.length - 1);
+      const winStart = scheduleShowPast ? 0 : firstIdx;
+      const visibleKeys = monthKeys.slice(winStart, winStart + scheduleMonthsShown);
+      const hiddenPast = winStart;
+      const hiddenFuture = Math.max(0, monthKeys.length - (winStart + visibleKeys.length));
+
       const sourceGroups = [
         ['loan', 'Khoản vay', state.loans],
         ['sub', 'Subscription', state.subscriptions],
@@ -1834,8 +1845,9 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         </div>
 
         <!-- Month Groups -->
+        ${hiddenPast > 0 ? `<button onclick="showPastSchedule()" class="w-full py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-600">⬆️ Xem ${hiddenPast} tháng trước đó</button>` : ''}
         ${monthKeys.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-400">Không có kỳ trả nào phù hợp với bộ lọc.</div>` :
-          monthKeys.map(mKey => {
+          visibleKeys.map(mKey => {
             const items = groups[mKey];
             const totalMonth = items.reduce((s, i) => s + (Number(i.amount) || 0), 0);
             const unpaidMonth = items.filter(i => !i.paid).reduce((s, i) => s + (Number(i.amount) || 0), 0);
@@ -1888,8 +1900,12 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
             `;
           }).join('')
         }
+        ${hiddenFuture > 0 ? `<button onclick="showMoreSchedule()" class="w-full py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-600">⬇️ Xem thêm ${Math.min(12, hiddenFuture)} tháng (còn ${hiddenFuture})</button>` : ''}
       `;
     }
+
+    function showPastSchedule() { scheduleShowPast = true; renderApp(); }
+    function showMoreSchedule() { scheduleMonthsShown += 12; renderApp(); }
 
     // =========================================================================
     // TAB 5: INCOME (LƯƠNG)
@@ -2205,10 +2221,12 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
 
     // Schedule filters
     function setScheduleStatus(status) {
+      scheduleShowPast = false; scheduleMonthsShown = 12;
       scheduleFilterStatus = status;
       renderApp();
     }
     function setScheduleLoan(loanId) {
+      scheduleShowPast = false; scheduleMonthsShown = 12;
       scheduleFilterLoanId = loanId;
       renderApp();
     }
@@ -2858,6 +2876,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     }
 
     function setScheduleKind(kind) {
+      scheduleShowPast = false; scheduleMonthsShown = 12;
       scheduleFilterKind = kind;
       scheduleFilterLoanId = 'all';
       renderApp();
