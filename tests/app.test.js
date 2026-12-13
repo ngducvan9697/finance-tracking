@@ -403,6 +403,65 @@ const capWith = plugin => ({ isNativePlatform: () => true, Plugins: { CapacitorS
     w.close();
   }
 
+
+  console.log('T17 nhắc đến hạn');
+  {
+    const mkNotif = (grant = true) => {
+      const n = { pending: [], scheduled: [], cancelled: 0, asked: 0, granted: false };
+      n.api = {
+        async checkPermissions() { return { display: n.granted ? 'granted' : 'prompt' }; },
+        async requestPermissions() { n.asked++; n.granted = grant; return { display: grant ? 'granted' : 'denied' }; },
+        async getPending() { return { notifications: n.pending.map(id => ({ id })) }; },
+        async cancel({ notifications }) { n.cancelled += notifications.length; n.pending = []; },
+        async schedule({ notifications }) { n.scheduled.push(...notifications); n.pending = notifications.map(x => x.id); }
+      };
+      return n;
+    };
+    const capN = n => ({ isNativePlatform: () => true, Plugins: { LocalNotifications: n.api } });
+    // web: không có nút
+    w = await fresh();
+    w.openBackupModal();
+    ok(!$(w, 'modal-body').innerHTML.includes('toggleReminders'), 'trên web không hiện nút nhắc đến hạn');
+    w.close();
+    // từ chối quyền => không bật
+    let n = mkNotif(false);
+    w = await boot({ capacitor: capN(n) });
+    w.eval('state=normalizeState({})');
+    await w.toggleReminders();
+    ok(n.asked === 1 && !w.localStorage.getItem('vn_finance_notif_v1') && n.scheduled.length === 0, 'từ chối quyền => không bật, không lên lịch');
+    w.close();
+    // cấp quyền
+    n = mkNotif(true);
+    w = await boot({ capacitor: capN(n) });
+    w.eval('state=normalizeState({})');
+    const dd = k => w.eval(`addMonths(getTodayStr(), 0)`) && w.eval(`(function(){const d=new Date();d.setDate(d.getDate()+${k});return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})()`);
+    w.eval(`state.installments=[
+      {id:'i1',kind:'expense',name:'Tiền điện',amount:123456,dueDate:'${dd(5)}',paid:false},
+      {id:'i2',kind:'expense',name:'Đã trả',amount:1,dueDate:'${dd(5)}',paid:true},
+      {id:'i3',kind:'expense',name:'Quá khứ',amount:1,dueDate:'${dd(-5)}',paid:false},
+      {id:'i4',kind:'expense',name:'Quá xa',amount:1,dueDate:'${dd(200)}',paid:false}]`);
+    w.openBackupModal();
+    ok($(w, 'modal-body').innerHTML.includes('Bật nhắc đến hạn'), 'trong app có nút bật nhắc');
+    await w.toggleReminders();
+    ok(n.asked === 1 && !!w.localStorage.getItem('vn_finance_notif_v1'), 'đã xin quyền và bật');
+    ok(n.scheduled.length === 2 && n.scheduled.every(x => x.body === 'Tiền điện'), 'chỉ lên lịch khoản chưa trả, trong tương lai gần (2 mốc)', JSON.stringify(n.scheduled));
+    ok(n.scheduled.every(x => !/\d{4,}/.test(x.title + x.body)) && new Set(n.scheduled.map(x => x.id)).size === n.scheduled.length, 'không lộ số tiền; id không trùng');
+    ok(n.scheduled.every(x => new Date(x.schedule.at).getHours() === 8), 'báo lúc 8:00');
+    // lên lịch lại không nhân đôi
+    n.scheduled.length = 0;
+    w.eval(`state.installments.find(i=>i.id==='i1').paid=true`);
+    await w.syncReminders();
+    ok(n.scheduled.length === 0 && n.pending.length === 0, 'trả xong => hủy nhắc cũ');
+    // nhiều khoản: giới hạn
+    w.eval(`state.installments=[]; for(let k=0;k<100;k++) state.installments.push({id:'m'+k,kind:'expense',name:'K'+k,amount:1,dueDate:'${dd(3)}',paid:false});`);
+    await w.syncReminders();
+    ok(n.scheduled.length === 40, 'giới hạn 40 nhắc', String(n.scheduled.length));
+    // tắt
+    await w.toggleReminders();
+    ok(!w.localStorage.getItem('vn_finance_notif_v1') && n.pending.length === 0, 'tắt => xóa cấu hình và hủy lịch');
+    w.close();
+  }
+
   console.log(`\nKẾT QUẢ: ${pass} đạt, ${fail} lỗi; lỗi JS bắt được: ${errors.length ? errors.join(' | ') : 'không'}`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('LỖI TEST', e); process.exit(2); });

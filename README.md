@@ -24,7 +24,12 @@ Hãy bấm **Sao lưu** trong app cũ để xuất JSON, gỡ app, cài bản m�
 
 ## Sửa app
 Sửa `docs/index.html` (thư mục `docs/` cũng là bản web trên GitHub Pages), đẩy lên GitHub là Actions build lại APK.
-(Nếu thêm class Tailwind mới mà chưa có trong `docs/assets/tailwind.css`, cần bổ sung vào khối `<style>` trong `index.html` hoặc build lại CSS.)
+CSS Tailwind được build từ `docs/index.html`: sau khi thêm/sửa class, chạy
+`cd tools/tailwind && npm install && npm run build` (ghi ra `docs/assets/tailwind.css`).
+
+Kiểm thử tự động: `cd tests && npm install && npm test` (cần Node 22+). Để chạy trên GitHub, đổi tên `tests/test.yml.moi` thành `.github/workflows/test.yml`.
+
+Tính năng bảo mật/nhắc nhở: khóa PIN (không mã hóa dữ liệu, quên PIN là mất quyền mở app), sổ cái giao dịch (tối đa 3000 dòng gần nhất), nhắc đến hạn bằng thông báo cục bộ (chỉ trong app Android, 8:00 ngày đến hạn và 1 ngày trước).
 
 ## An toàn dữ liệu
 - Nhập file JSON được kiểm tra trước; bản hiện tại tự được lưu để khôi phục (Sao lưu > Khôi phục bản trước đó).

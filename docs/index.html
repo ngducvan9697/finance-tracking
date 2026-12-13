@@ -695,6 +695,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     // Lưu dữ liệu (SQLite trên Android, localStorage trên trình duyệt)
     function saveState() {
       if (_suppressSave || Store.backend === 'failed') return; // SQLite lỗi: tuyệt đối không ghi đè dữ liệu
+      scheduleRemindersSoon();
       if (Store.backend === 'sqlite') {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(flushState, 100);
@@ -3957,6 +3958,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
  <button onclick="openLockModal()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
             ${readLockCfg() ? '🔒 Khóa PIN: đang bật' : '🔓 Khóa app bằng PIN'}
           </button>
+          ${notifPlugin() ? `<button onclick="toggleReminders()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">${readNotifCfg() ? '🔔 Nhắc đến hạn: đang bật' : '🔕 Bật nhắc đến hạn'}</button>` : ''}
           <button onclick="openLedgerModal()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
             📒 Sổ cái giao dịch (${(state.transactions || []).length})
           </button>
@@ -4362,6 +4364,94 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     }
     document.addEventListener('visibilitychange', () => { document.hidden ? onAppHidden() : onAppVisible(); });
 
+
+    // ===== Nhắc đến hạn (thông báo cục bộ, chỉ trong app Android) =====
+    const NOTIF_KEY = 'vn_finance_notif_v1';
+    const NOTIF_MAX = 40;      // Android giới hạn số báo thức; giữ ở mức an toàn
+    const NOTIF_DAYS = 45;     // chỉ lên lịch cho 45 ngày tới (mở app sẽ lên lịch lại)
+    const NOTIF_HOUR = 8;
+    function readNotifCfg() { try { const c = JSON.parse(localStorage.getItem(NOTIF_KEY) || 'null'); return c && c.on ? c : null; } catch (e) { return null; } }
+    function notifPlugin() {
+      const cap = window.Capacitor;
+      if (!cap || !(cap.isNativePlatform && cap.isNativePlatform())) return null;
+      return getCapPlugin('LocalNotifications');
+    }
+    function notifIdFor(key) {
+      let h = 7;
+      for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
+      return (Math.abs(h) % 2000000000) + 1;
+    }
+    // Không đưa số tiền vào thông báo (hiện trên màn hình khóa)
+    function buildReminders(now) {
+      now = now || new Date();
+      const limit = now.getTime() + NOTIF_DAYS * 86400000;
+      const out = [], used = new Set();
+      for (const inst of state.installments) {
+        if (inst.paid || !/^\d{4}-\d{2}-\d{2}$/.test(inst.dueDate || '')) continue;
+        const due = new Date(inst.dueDate + 'T' + String(NOTIF_HOUR).padStart(2, '0') + ':00:00');
+        if (isNaN(due)) continue;
+        const name = (inst.name || 'Khoản thanh toán').slice(0, 60);
+        for (const before of [0, 1]) {
+          const at = new Date(due.getTime() - before * 86400000);
+          if (at.getTime() <= now.getTime() || at.getTime() > limit) continue;
+          let id = notifIdFor(String(inst.id) + ':' + before);
+          while (used.has(id)) id++;
+          used.add(id);
+          out.push({ id, at, title: before === 0 ? 'Đến hạn hôm nay' : 'Ngày mai đến hạn', body: name });
+        }
+      }
+      out.sort((a, b) => a.at - b.at);
+      return out.slice(0, NOTIF_MAX).map(n => ({ id: n.id, title: n.title, body: n.body, schedule: { at: n.at, allowWhileIdle: true } }));
+    }
+    let _remBusy = false, _remAgain = false;
+    async function syncReminders() {
+      const p = notifPlugin();
+      if (!p || !readNotifCfg()) return;
+      if (_remBusy) { _remAgain = true; return; }
+      _remBusy = true;
+      try {
+        const perm = await p.checkPermissions();
+        if (!perm || perm.display !== 'granted') return;
+        const pend = await p.getPending();
+        if (pend && pend.notifications && pend.notifications.length) await p.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+        const list = buildReminders();
+        if (list.length) await p.schedule({ notifications: list });
+      } catch (e) {
+        console.warn('Không lên lịch được nhắc nhở:', e);
+      } finally {
+        _remBusy = false;
+        if (_remAgain) { _remAgain = false; syncReminders(); }
+      }
+    }
+    let _remTimer = null;
+    function scheduleRemindersSoon() {
+      if (!readNotifCfg()) return;
+      clearTimeout(_remTimer);
+      _remTimer = setTimeout(syncReminders, 2000);
+    }
+    async function toggleReminders() {
+      const p = notifPlugin();
+      if (!p) { showToast('Nhắc đến hạn chỉ hoạt động trong app Android.'); return; }
+      if (readNotifCfg()) {
+        try { localStorage.removeItem(NOTIF_KEY); } catch (e) {}
+        try {
+          const pend = await p.getPending();
+          if (pend && pend.notifications && pend.notifications.length) await p.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+        } catch (e) {}
+        showToast('Đã tắt nhắc đến hạn.');
+        openBackupModal();
+        return;
+      }
+      try {
+        const r = await p.requestPermissions();
+        if (!r || r.display !== 'granted') { showToast('Bạn chưa cấp quyền thông báo cho app.'); return; }
+        localStorage.setItem(NOTIF_KEY, JSON.stringify({ on: true }));
+      } catch (e) { showToast('Không bật được thông báo trên thiết bị này.'); return; }
+      await syncReminders();
+      showToast('Đã bật nhắc đến hạn (8:00 ngày đến hạn và 1 ngày trước).');
+      openBackupModal();
+    }
+
     function openLockModal() {
       if (!lockSupported()) {
         openModal('Khóa app bằng PIN', '<p class="text-sm text-slate-600 leading-relaxed">Thiết bị/trình duyệt này không hỗ trợ mã hóa cần thiết (cần kết nối https hoặc app Android) nên không bật được khóa PIN.</p>');
@@ -4523,6 +4613,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         hideRecovery();
         switchTab('dashboard');
         if (readLockCfg()) showLockScreen();
+        syncReminders();
         if (document.getElementById('recovery-screen')) return; // render lỗi đã dựng màn hình khôi phục
         if (Store.tempMode) showToast('Đang dùng bộ nhớ tạm: dữ liệu mới không vào cơ sở dữ liệu chính.');
         if (isUsingSampleData() && !localStorage.getItem(GUIDE_SEEN_KEY)) {
