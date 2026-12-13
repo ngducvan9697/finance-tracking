@@ -35,62 +35,6 @@
       from { transform: translateY(24px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
     }
-    /* Bổ sung các class mới chưa có trong assets/tailwind.css */
-.grid-cols-5 {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-.bg-slate-200\/80 {
-  background-color: rgba(226, 232, 240, 0.8);
-}
-.bg-slate-200\/70 {
-  background-color: rgba(226, 232, 240, 0.7);
-}
-.bg-emerald-600 {
-  background-color: #059669;
-}
-.hover\:bg-emerald-700:hover {
-  background-color: #047857;
-}
-.text-emerald-800 {
-  color: #065f46;
-}
-.border-dashed {
-  border-style: dashed;
-}
-.opacity-65 {
-  opacity: 0.65;
-}
-.hover\:bg-slate-800:hover {
-  background-color: #1e293b;
-}
-.bg-amber-50\/70 {
-  background-color: rgba(255, 251, 235, 0.7);
-}
-.bg-emerald-50\/70 {
-  background-color: rgba(236, 253, 245, 0.7);
-}
-.bg-rose-50\/50 {
-  background-color: rgba(255, 241, 242, 0.5);
-}
-.border-amber-100 {
-  border-color: #fef3c7;
-}
-.text-amber-800 {
-  color: #92400e;
-}
-.text-amber-700 {
-  color: #b45309;
-}
-.w-36 {
-  width: 9rem;
-}
-.w-32 {
-  width: 8rem;
-}
-.border-blue-200 {
-  border-color: #bfdbfe;
-}
-    
   </style>
 </head>
 <body class="text-slate-800 antialiased">
@@ -291,13 +235,35 @@
 
     // Helper: Apply balance / credit debt change when paying or receiving
     // direction: 'out' (chi tiền / thanh toán) | 'in' (nhận tiền / hoàn tiền)
+    // =========================================================================
+    // SỔ CÁI: ghi lại mọi biến động tiền ròng của từng tài khoản
+    // =========================================================================
+    const LEDGER_MAX = 3000; // giới hạn để mỗi lần lưu (ghi lại toàn bộ) vẫn nhanh
+    const LEDGER_KINDS = {
+      installment_pay: 'Trả kỳ', installment_refund: 'Hoàn kỳ đã trả', installment_adjust: 'Sửa số tiền kỳ',
+      income_receive: 'Nhận thu nhập', income_undo: 'Hủy nhận thu nhập', income_adjust: 'Sửa thu nhập',
+      loan_disburse: 'Giải ngân vay', loan_disburse_undo: 'Hủy giải ngân',
+      deposit_open: 'Mở sổ tiết kiệm', deposit_settle: 'Tất toán sổ', deposit_refund: 'Hoàn mở sổ',
+      expense: 'Chi tiêu lớn', transfer_out: 'Chuyển đi', transfer_in: 'Nhận chuyển',
+      account_open: 'Thêm tài khoản', account_delete: 'Xóa tài khoản',
+      manual_edit: 'Sửa số dư tay', reconcile: 'Chốt số dư', adjust: 'Điều chỉnh'
+    };
+
+    function recordTx(accountId, amount, kind, refId, note) {
+      const a = Math.round((Number(amount) || 0) * 100) / 100;
+      if (!a) return;
+      if (!Array.isArray(state.transactions)) state.transactions = [];
+      state.transactions.push({ id: uid('tx'), at: nowStamp(), accountId: accountId || '', amount: a, kind: kind || 'adjust', refId: refId || '', note: note || '' });
+      if (state.transactions.length > LEDGER_MAX) state.transactions.splice(0, state.transactions.length - LEDGER_MAX);
+    }
+
     // Tiền ròng (thanh khoản) mà 1 tài khoản đóng góp: tiền đang có, hoặc âm dư nợ nếu là thẻ Credit
     function accountLiquid(acc) {
       if (!acc) return 0;
       return acc.type === 'Credit' ? -(Number(acc.used) || 0) : (Number(acc.balance) || 0);
     }
 
-    function applyAccountDelta(accountId, amount, direction) {
+    function applyAccountDelta(accountId, amount, direction, meta) {
       if (!accountId) return false;
       const acc = state.accounts.find(a => a.id === accountId);
       if (!acc) return false;
@@ -312,7 +278,9 @@
       }
       acc.updatedAt = getNowDisplayStr();
       // Ghi lại phần biến động THỰC SỰ của tiền ròng (đã tính cả trường hợp bị chặn ở 0 của thẻ Credit)
-      recordAssetSnapshot(accountLiquid(acc) - liquidBefore);
+      const realDelta = accountLiquid(acc) - liquidBefore;
+      recordTx(accountId, realDelta, meta && meta.kind, meta && meta.refId);
+      recordAssetSnapshot(realDelta);
       return true;
     }
 
@@ -358,7 +326,9 @@ function getCapPlugin(name) {
         ['settled', 'settled', 'BOOL'], ['settledDate', 'settled_date', 'TEXT'], ['settledAmount', 'settled_amount', 'REAL'],
         ['accountId', 'account_id', 'TEXT'], ['settledAccountId', 'settled_account_id', 'TEXT']
       ],
-      snapshots: [['at', 'at', 'TEXT'], ['total', 'total', 'REAL'], ['creditDebt', 'credit_debt', 'REAL'], ['explained', 'explained', 'REAL']]
+      snapshots: [['at', 'at', 'TEXT'], ['total', 'total', 'REAL'], ['creditDebt', 'credit_debt', 'REAL'], ['explained', 'explained', 'REAL']],
+      // Sổ cái: mỗi biến động tiền ròng của một tài khoản (chỉ ghi thêm, không sửa)
+      transactions: [['at', 'at', 'TEXT'], ['accountId', 'account_id', 'TEXT'], ['amount', 'amount', 'REAL'], ['kind', 'kind', 'TEXT'], ['refId', 'ref_id', 'TEXT'], ['note', 'note', 'TEXT']]
     };
 
     function sqlType(t) { return t === 'TEXT' ? 'TEXT' : (t === 'REAL' ? 'REAL' : 'INTEGER'); }
@@ -440,9 +410,10 @@ function getCapPlugin(name) {
         fixedIncomes:  { required: false, optDates: ['startDate'], reqNums: ['amount'], refs: [] },
         subscriptions: { required: false, optDates: ['startDate'], reqNums: ['amount'], nums: ['termMonths'], refs: [] },
         savings:       { required: false, optDates: ['startDate', 'settledDate'], nums: ['monthlyAmount', 'targetAmount', 'termMonths', 'termValue', 'principal', 'interestRate', 'settledAmount'], refs: ['accountId', 'settledAccountId'] },
-        snapshots:     { required: false, reqNums: ['total'], nums: ['creditDebt', 'explained'], refs: [] }
+        snapshots:     { required: false, reqNums: ['total'], nums: ['creditDebt', 'explained'], refs: [] },
+        transactions:  { required: false, reqNums: ['amount'], refs: ['accountId', 'refId'] }
       };
-      const LABEL = { accounts: 'tài khoản', loans: 'khoản vay', installments: 'kỳ trả', incomes: 'thu nhập', fixedIncomes: 'lương cứng', subscriptions: 'đăng ký', savings: 'tiết kiệm', snapshots: 'mốc tài sản' };
+      const LABEL = { accounts: 'tài khoản', loans: 'khoản vay', installments: 'kỳ trả', incomes: 'thu nhập', fixedIncomes: 'lương cứng', subscriptions: 'đăng ký', savings: 'tiết kiệm', snapshots: 'mốc tài sản', transactions: 'giao dịch sổ cái' };
       const KINDS = ['loan', 'sub', 'saving', 'expense'];
 
       for (const [table, spec] of Object.entries(SPEC)) {
@@ -477,7 +448,7 @@ function getCapPlugin(name) {
             if (v !== undefined && v !== null && v !== '' && !isNumLike(v)) add(`${where}: "${k}" phải là số.`);
           });
           if (table === 'installments' && row.kind !== undefined && row.kind !== null && !KINDS.includes(row.kind)) add(`${where}: loại "${row.kind}" không hợp lệ.`);
-          if (table === 'snapshots' && !(typeof row.at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(row.at))) add(`${where}: thiếu thời điểm "at".`);
+          if ((table === 'snapshots' || table === 'transactions') && !(typeof row.at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(row.at))) add(`${where}: thiếu thời điểm "at".`);
           if (table === 'accounts' && row.type !== undefined && row.type !== null && typeof row.type !== 'string') add(`${where}: loại tài khoản không hợp lệ.`);
         });
       }
@@ -496,10 +467,11 @@ function getCapPlugin(name) {
         fixedIncomes: arr(s.fixedIncomes),
         subscriptions: arr(s.subscriptions),
         savings: arr(s.savings),
-        snapshots: arr(s.snapshots).filter(x => x && x.at).sort((a, b) => String(a.at).localeCompare(String(b.at)))
+        snapshots: arr(s.snapshots).filter(x => x && x.at).sort((a, b) => String(a.at).localeCompare(String(b.at))),
+        transactions: arr(s.transactions).filter(x => x && x.at).slice(-LEDGER_MAX)
       };
       // Mọi dòng đều phải có id duy nhất dạng chuỗi
-      for (const t of ['accounts', 'loans', 'installments', 'incomes', 'fixedIncomes', 'subscriptions', 'savings', 'snapshots']) {
+      for (const t of ['accounts', 'loans', 'installments', 'incomes', 'fixedIncomes', 'subscriptions', 'savings', 'snapshots', 'transactions']) {
         const seen = new Set();
         out[t].forEach(o => {
           let id = (o.id === undefined || o.id === null) ? '' : String(o.id);
@@ -510,6 +482,10 @@ function getCapPlugin(name) {
       }
       const str = v => (v === undefined || v === null) ? '' : String(v);
       const num = v => Number(v) || 0;
+      out.transactions.forEach(t => {
+        t.at = String(t.at); t.amount = num(t.amount); t.kind = str(t.kind) || 'adjust';
+        t.accountId = str(t.accountId); t.refId = str(t.refId); t.note = str(t.note);
+      });
       out.accounts.forEach(a => {
         a.name = str(a.name); a.type = a.type ? String(a.type) : 'Tiền mặt'; a.updatedAt = str(a.updatedAt);
         a.balance = num(a.balance); a.limit = num(a.limit); a.used = num(a.used);
@@ -1046,15 +1022,19 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       document.querySelectorAll('[data-reconcile-cash]').forEach(el => {
         const acc = state.accounts.find(a => a.id === el.dataset.reconcileCash);
         if (acc) {
+          const before = accountLiquid(acc);
           acc.balance = Number(el.value) || 0;
           acc.updatedAt = updatedAt;
+          recordTx(acc.id, accountLiquid(acc) - before, 'reconcile');
         }
       });
       document.querySelectorAll('[data-reconcile-credit]').forEach(el => {
         const acc = state.accounts.find(a => a.id === el.dataset.reconcileCredit);
         if (acc) {
+          const before = accountLiquid(acc);
           acc.used = Math.max(0, Number(el.value) || 0);
           acc.updatedAt = updatedAt;
+          recordTx(acc.id, accountLiquid(acc) - before, 'reconcile');
         }
       });
       recordAssetSnapshot();
@@ -2126,7 +2106,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       const accountId = document.getElementById('pay-account-id').value;
       inst.paid = true;
       inst.accountId = accountId;
-      const updated = applyAccountDelta(accountId, inst.amount, 'out');
+      const updated = applyAccountDelta(accountId, inst.amount, 'out', { kind: 'installment_pay', refId: inst.id });
       saveState();
       closeModal();
       renderApp();
@@ -2137,7 +2117,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     function revertInstallmentPaid(id, refund) {
       const inst = state.installments.find(i => i.id === id);
       if (!inst) return;
-      const refunded = refund && applyAccountDelta(inst.accountId, inst.amount, 'in');
+      const refunded = refund && applyAccountDelta(inst.accountId, inst.amount, 'in', { kind: 'installment_refund', refId: inst.id });
       inst.paid = false;
       inst.accountId = '';
       saveState();
@@ -2200,7 +2180,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       const accountId = document.getElementById('inc-receive-account').value;
       inc.received = true;
       inc.accountId = accountId;
-      const updated = applyAccountDelta(accountId, inc.amount, 'in');
+      const updated = applyAccountDelta(accountId, inc.amount, 'in', { kind: 'income_receive', refId: inc.id });
       saveState();
       closeModal();
       renderApp();
@@ -2210,7 +2190,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     function revertIncomeReceived(id, deduct) {
       const inc = state.incomes.find(i => i.id === id);
       if (!inc) return;
-      const deducted = deduct && applyAccountDelta(inc.accountId, inc.amount, 'out');
+      const deducted = deduct && applyAccountDelta(inc.accountId, inc.amount, 'out', { kind: 'income_undo', refId: inc.id });
       inc.received = false;
       inc.accountId = '';
       saveState();
@@ -2294,11 +2274,16 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       let explainedDelta = 0; // sửa số dư tay = không ghi chép; thêm tài khoản mới = số dư ban đầu là có ghi chép
       if (editId) {
         const idx = state.accounts.findIndex(a => a.id === editId);
-        if (idx !== -1) state.accounts[idx] = { ...state.accounts[idx], name, type, balance, limit, used, updatedAt };
+        if (idx !== -1) {
+          const before = accountLiquid(state.accounts[idx]);
+          state.accounts[idx] = { ...state.accounts[idx], name, type, balance, limit, used, updatedAt };
+          recordTx(editId, accountLiquid(state.accounts[idx]) - before, 'manual_edit');
+        }
       } else {
         const newAcc = { id: uid('acc'), name, type, balance, limit, used, updatedAt };
         state.accounts.push(newAcc);
         explainedDelta = accountLiquid(newAcc);
+        recordTx(newAcc.id, explainedDelta, 'account_open');
       }
       recordAssetSnapshot(explainedDelta);
       saveState();
@@ -2322,6 +2307,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     function deleteAccount(id) {
       const removed = state.accounts.find(a => a.id === id);
       state.accounts = state.accounts.filter(a => a.id !== id);
+      recordTx(id, -accountLiquid(removed), 'account_delete');
       recordAssetSnapshot(-accountLiquid(removed));
       saveState();
       closeModal();
@@ -2395,6 +2381,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         return;
       }
       const liquidBefore = accountLiquid(fromAcc) + accountLiquid(toAcc);
+      const fromBefore = accountLiquid(fromAcc), toBefore = accountLiquid(toAcc);
 
       const updatedAt = getNowDisplayStr();
       fromAcc.balance = (Number(fromAcc.balance) || 0) - amount;
@@ -2407,6 +2394,8 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       }
       toAcc.updatedAt = updatedAt;
 
+      recordTx(fromAcc.id, accountLiquid(fromAcc) - fromBefore, 'transfer_out', toAcc.id);
+      recordTx(toAcc.id, accountLiquid(toAcc) - toBefore, 'transfer_in', fromAcc.id);
       recordAssetSnapshot(accountLiquid(fromAcc) + accountLiquid(toAcc) - liquidBefore);
       saveState();
       closeModal();
@@ -2591,7 +2580,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       if (!loan) return;
       const accountId = document.getElementById('loan-disburse-account').value;
       loan.disbursedAccountId = accountId;
-      const updated = applyAccountDelta(accountId, loan.principal, 'in');
+      const updated = applyAccountDelta(accountId, loan.principal, 'in', { kind: 'loan_disburse', refId: loan.id });
       saveState();
       closeModal();
       renderApp();
@@ -2629,7 +2618,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       if (deduct) {
         const loan = state.loans.find(l => l.id === id);
         if (loan && loan.disbursedAccountId) {
-          deducted = applyAccountDelta(loan.disbursedAccountId, loan.principal, 'out');
+          deducted = applyAccountDelta(loan.disbursedAccountId, loan.principal, 'out', { kind: 'loan_disburse_undo', refId: loan.id });
         }
       }
       state.loans = state.loans.filter(l => l.id !== id);
@@ -2759,7 +2748,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         accountId
       });
 
-      const updated = paid && accountId && applyAccountDelta(accountId, amount, 'out');
+      const updated = paid && accountId && applyAccountDelta(accountId, amount, 'out', { kind: 'expense' });
       saveState();
       closeModal();
       renderApp();
@@ -2795,7 +2784,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     function deleteExpense(id, refund = false) {
       const inst = state.installments.find(i => i.id === id && i.kind === 'expense');
       if (!inst) return;
-      const refunded = refund && inst.paid && inst.accountId && applyAccountDelta(inst.accountId, inst.amount, 'in');
+      const refunded = refund && inst.paid && inst.accountId && applyAccountDelta(inst.accountId, inst.amount, 'in', { kind: 'installment_refund', refId: inst.id });
       state.installments = state.installments.filter(i => i.id !== id);
       saveState();
       closeModal();
@@ -2850,7 +2839,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
 
       let adjusted = false;
       if (inst.paid && inst.accountId && newAmount !== oldAmount) {
-        adjusted = applyAccountDelta(inst.accountId, newAmount - oldAmount, 'out');
+        adjusted = applyAccountDelta(inst.accountId, newAmount - oldAmount, 'out', { kind: 'installment_adjust', refId: inst.id });
       }
       saveState();
       closeModal();
@@ -2924,7 +2913,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       if (kind === 'saving' && refund) {
         const sv = state.savings.find(x => x.id === id);
         if (sv && sv.kind === 'deposit' && !sv.settled && sv.accountId) {
-          refunded = applyAccountDelta(sv.accountId, sv.principal, 'in');
+          refunded = applyAccountDelta(sv.accountId, sv.principal, 'in', { kind: 'deposit_refund', refId: sv.id });
         }
       }
       if (kind === 'sub') state.subscriptions = state.subscriptions.filter(x => x.id !== id);
@@ -3542,7 +3531,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           settledAccountId: ''
         };
         state.savings.push(sv);
-        const deducted = accountId && applyAccountDelta(accountId, calc.principal, 'out');
+        const deducted = accountId && applyAccountDelta(accountId, calc.principal, 'out', { kind: 'deposit_open', refId: sv.id });
         saveState();
         closeModal();
         renderApp();
@@ -3625,7 +3614,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       sv.settledDate = getTodayStr();
       sv.settledAmount = settledAmount;
       sv.settledAccountId = accountId;
-      const credited = accountId && applyAccountDelta(accountId, settledAmount, 'in');
+      const credited = accountId && applyAccountDelta(accountId, settledAmount, 'in', { kind: 'deposit_settle', refId: sv.id });
       saveState();
       closeModal();
       renderApp();
@@ -3766,15 +3755,15 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
 
           if (old.received && accountId) {
             if (received) {
-              if (amount !== oldAmt) adjusted = applyAccountDelta(accountId, amount - oldAmt, 'in');
+              if (amount !== oldAmt) adjusted = applyAccountDelta(accountId, amount - oldAmt, 'in', { kind: 'income_adjust' });
             } else {
-              adjusted = applyAccountDelta(accountId, oldAmt, 'out');
+              adjusted = applyAccountDelta(accountId, oldAmt, 'out', { kind: 'income_undo' });
               accountId = '';
             }
           } else if (!old.received && received) {
             const accSelect = document.getElementById('inc-account-id');
             accountId = accSelect ? accSelect.value : '';
-            if (accountId) adjusted = applyAccountDelta(accountId, amount, 'in');
+            if (accountId) adjusted = applyAccountDelta(accountId, amount, 'in', { kind: 'income_receive' });
           }
 
           state.incomes[idx] = { ...old, source, date, amount, received, accountId };
@@ -3784,7 +3773,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         const accSelect = document.getElementById('inc-account-id');
         const accountId = received && accSelect ? accSelect.value : '';
         state.incomes.push({ id: uid('inc'), source, date, amount, received, accountId, fixedId: '' });
-        const updated = accountId && applyAccountDelta(accountId, amount, 'in');
+        const updated = accountId && applyAccountDelta(accountId, amount, 'in', { kind: 'income_receive' });
         showToast(updated ? 'Đã thêm thu nhập & cộng vào số dư' : 'Đã thêm khoản thu nhập');
       }
       saveState();
@@ -3964,6 +3953,12 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
           </button>
           <button onclick="document.getElementById('json-file-input').click()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm flex items-center justify-center gap-2">
             <span>⬆️ Nhập dữ liệu từ file (.json)</span>
+          </button>
+ <button onclick="openLockModal()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+            ${readLockCfg() ? '🔒 Khóa PIN: đang bật' : '🔓 Khóa app bằng PIN'}
+          </button>
+          <button onclick="openLedgerModal()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+            📒 Sổ cái giao dịch (${(state.transactions || []).length})
           </button>
           ${bk ? `
           <button onclick="openRestoreBackupModal()" class="w-full py-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-sm border border-amber-200">
@@ -4155,6 +4150,24 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
       }
     }
 
+    function openLedgerModal() {
+      const list = [...(state.transactions || [])].reverse().slice(0, 150);
+      const accName = id => (state.accounts.find(a => a.id === id) || {}).name || 'Tài khoản đã xóa';
+      openModal('Sổ cái giao dịch', list.length === 0
+        ? `<p class="text-sm text-slate-500">Chưa có giao dịch nào được ghi. Mọi lần trả kỳ, nhận lương, chuyển tiền, giải ngân... từ giờ sẽ xuất hiện ở đây.</p>`
+        : `<p class="text-[11px] text-slate-400 mb-2">${list.length} giao dịch gần nhất (tối đa ${LEDGER_MAX} được lưu). Số tiền là biến động tiền ròng của tài khoản.</p>
+           <div class="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+             ${list.map(t => `
+               <div class="py-2 flex items-center justify-between gap-2">
+                 <div class="min-w-0">
+                   <p class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(LEDGER_KINDS[t.kind] || t.kind)} • ${escapeHtml(accName(t.accountId))}</p>
+                   <p class="text-[10px] text-slate-400">${escapeHtml(String(t.at).replace('T', ' ').slice(0, 16))}</p>
+                 </div>
+                 <p class="text-xs font-bold shrink-0 ${t.amount >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${t.amount >= 0 ? '+' : '−'}${formatVND(Math.abs(t.amount))}</p>
+               </div>`).join('')}
+           </div>`);
+    }
+
     function openRestoreBackupModal() {
       const bk = readBackup();
       if (!bk) { showToast('Chưa có bản sao lưu tự động.'); return; }
@@ -4248,6 +4261,160 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
     // =========================================================================
     // MÀN HÌNH KHÔI PHỤC (lỗi lưu trữ / dữ liệu hỏng): không bao giờ để app trắng trơn
     // =========================================================================
+    // =========================================================================
+    // KHÓA APP BẰNG PIN (chặn người khác mở app; KHÔNG mã hóa dữ liệu trên máy)
+    // =========================================================================
+    const LOCK_KEY = 'vn_finance_lock_v1';
+    const LOCK_ITER = 150000;
+    let _lockBuf = '';
+    let _lockFails = 0;
+    let _lockUntil = 0;
+    let _hiddenAt = 0;
+
+    function lockSupported() {
+      return !!(window.crypto && window.crypto.subtle && window.crypto.getRandomValues && window.TextEncoder);
+    }
+    function readLockCfg() {
+      try {
+        const c = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null');
+        return (c && c.hash && c.salt) ? c : null;
+      } catch (e) { return null; }
+    }
+    function b64enc(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+    function b64dec(s) { return Uint8Array.from(atob(s), ch => ch.charCodeAt(0)); }
+
+    async function pinHash(pin, saltB64, iter) {
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+      const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64dec(saltB64), iterations: iter, hash: 'SHA-256' }, key, 256);
+      return b64enc(bits);
+    }
+    async function verifyPin(pin) {
+      const c = readLockCfg();
+      if (!c) return true;
+      return (await pinHash(pin, c.salt, c.iter || LOCK_ITER)) === c.hash;
+    }
+
+    function removeLockScreen() {
+      const el = document.getElementById('lock-screen');
+      if (el) el.remove();
+      _lockBuf = '';
+    }
+
+    function showLockScreen(msg) {
+      const c = readLockCfg();
+      if (!c) return;
+      let el = document.getElementById('lock-screen');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'lock-screen';
+        el.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#f1f5f9;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px';
+        document.body.appendChild(el);
+        _lockBuf = '';
+      }
+      const len = c.len || 4;
+      const dots = Array.from({ length: len }, (_, i) =>
+        `<span class="inline-block w-3.5 h-3.5 rounded-full ${i < _lockBuf.length ? 'bg-blue-700' : 'bg-slate-300'}"></span>`).join('');
+      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => k === ''
+        ? '<span></span>'
+        : `<button onclick="lockPress('${k}')" class="h-14 rounded-2xl bg-white shadow-sm border border-slate-100 text-xl font-bold text-slate-800 active:scale-95 transition">${k}</button>`).join('');
+      el.innerHTML = `
+        <div class="text-4xl mb-3">🔒</div>
+        <h1 class="text-base font-extrabold text-slate-900">Nhập mã PIN</h1>
+        <p id="lock-msg" class="text-xs text-rose-600 h-4 mt-1">${escapeHtml(msg || '')}</p>
+        <div class="flex gap-3 my-5">${dots}</div>
+        <div class="grid grid-cols-3 gap-3 w-64">${keys}</div>`;
+    }
+
+    async function lockPress(k) {
+      const c = readLockCfg();
+      if (!c) { removeLockScreen(); return; }
+      if (Date.now() < _lockUntil) {
+        showLockScreen(`Thử lại sau ${Math.ceil((_lockUntil - Date.now()) / 1000)} giây`);
+        return;
+      }
+      if (k === '⌫') _lockBuf = _lockBuf.slice(0, -1);
+      else if (_lockBuf.length < (c.len || 4)) _lockBuf += k;
+      if (_lockBuf.length < (c.len || 4)) { showLockScreen(); return; }
+      const attempt = _lockBuf;
+      let good = false;
+      try { good = await verifyPin(attempt); } catch (e) { good = false; }
+      if (good) {
+        _lockFails = 0;
+        removeLockScreen();
+        return;
+      }
+      _lockFails++;
+      _lockBuf = '';
+      if (_lockFails >= 5) {
+        _lockUntil = Date.now() + Math.min(300, 15 * Math.pow(2, _lockFails - 5)) * 1000;
+        showLockScreen('Sai quá nhiều lần, vui lòng chờ rồi thử lại');
+      } else {
+        showLockScreen(`Sai PIN (${_lockFails}/5)`);
+      }
+    }
+
+    // Gọi khi app bị ẩn / hiện lại (chuyển app, tắt màn hình)
+    function onAppHidden() { _hiddenAt = Date.now(); }
+    function onAppVisible() {
+      const c = readLockCfg();
+      if (c && _hiddenAt && Date.now() - _hiddenAt >= (c.timeoutSec || 0) * 1000) showLockScreen();
+      _hiddenAt = 0;
+    }
+    document.addEventListener('visibilitychange', () => { document.hidden ? onAppHidden() : onAppVisible(); });
+
+    function openLockModal() {
+      if (!lockSupported()) {
+        openModal('Khóa app bằng PIN', '<p class="text-sm text-slate-600 leading-relaxed">Thiết bị/trình duyệt này không hỗ trợ mã hóa cần thiết (cần kết nối https hoặc app Android) nên không bật được khóa PIN.</p>');
+        return;
+      }
+      const c = readLockCfg();
+      const sel = (v) => `<option value="${v}" ${c && (c.timeoutSec || 0) === v ? 'selected' : ''}>${v === 0 ? 'Ngay khi rời app' : (v < 60 ? v + ' giây' : (v / 60) + ' phút')}</option>`;
+      const inp = 'w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+      openModal('Khóa app bằng PIN', `
+        <form onsubmit="saveLock(event)" class="space-y-3">
+          <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-xl p-2.5 leading-relaxed">PIN chỉ chặn người khác mở app, không mã hóa dữ liệu. <b>Nếu quên PIN bạn sẽ không mở được app</b> (và mất dữ liệu nếu phải xóa app), nên hãy xuất file sao lưu JSON trước.</p>
+          ${c ? `<input id="lock-current" type="password" inputmode="numeric" maxlength="6" placeholder="PIN hiện tại" class="${inp}" required>` : ''}
+          <input id="lock-new" type="password" inputmode="numeric" maxlength="6" placeholder="PIN mới (4–6 chữ số)" class="${inp}" required>
+          <input id="lock-confirm" type="password" inputmode="numeric" maxlength="6" placeholder="Nhập lại PIN mới" class="${inp}" required>
+          <label class="block text-xs font-semibold text-slate-600">Tự khóa sau
+            <select id="lock-timeout" class="${inp} mt-1">${[0, 30, 60, 300].map(sel).join('')}</select>
+          </label>
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">${c ? 'Đổi PIN' : 'Bật khóa PIN'}</button>
+          ${c ? `<button type="button" onclick="disableLock()" class="w-full py-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold text-sm">Tắt khóa PIN (cần nhập PIN hiện tại ở trên)</button>` : ''}
+        </form>`);
+    }
+
+    async function saveLock(e) {
+      e.preventDefault();
+      const c = readLockCfg();
+      const pin = document.getElementById('lock-new').value.trim();
+      const confirmPin = document.getElementById('lock-confirm').value.trim();
+      if (c) {
+        const cur = document.getElementById('lock-current').value.trim();
+        if (!(await verifyPin(cur))) { showToast('PIN hiện tại không đúng.'); return; }
+      }
+      if (!/^\d{4,6}$/.test(pin)) { showToast('PIN gồm 4 đến 6 chữ số.'); return; }
+      if (pin !== confirmPin) { showToast('Hai lần nhập PIN không khớp.'); return; }
+      const salt = b64enc(crypto.getRandomValues(new Uint8Array(16)));
+      const hash = await pinHash(pin, salt, LOCK_ITER);
+      const timeoutSec = Number(document.getElementById('lock-timeout').value) || 0;
+      try {
+        localStorage.setItem(LOCK_KEY, JSON.stringify({ salt, hash, iter: LOCK_ITER, len: pin.length, timeoutSec }));
+      } catch (err) { showToast('Không lưu được cài đặt khóa.'); return; }
+      _lockFails = 0;
+      closeModal();
+      showToast(c ? 'Đã đổi PIN.' : 'Đã bật khóa PIN.');
+    }
+
+    async function disableLock() {
+      const curEl = document.getElementById('lock-current');
+      const cur = curEl ? curEl.value.trim() : '';
+      if (!(await verifyPin(cur))) { showToast('Nhập đúng PIN hiện tại để tắt khóa.'); return; }
+      try { localStorage.removeItem(LOCK_KEY); } catch (e) { /* bỏ qua */ }
+      closeModal();
+      showToast('Đã tắt khóa PIN.');
+    }
+
     function hideRecovery() {
       const el = document.getElementById('recovery-screen');
       if (el) el.remove();
@@ -4355,6 +4522,7 @@ if (!p) throw new Error('Chưa cài plugin CapacitorSQLite');
         ensureAssetBaseline();
         hideRecovery();
         switchTab('dashboard');
+        if (readLockCfg()) showLockScreen();
         if (document.getElementById('recovery-screen')) return; // render lỗi đã dựng màn hình khôi phục
         if (Store.tempMode) showToast('Đang dùng bộ nhớ tạm: dữ liệu mới không vào cơ sở dữ liệu chính.');
         if (isUsingSampleData() && !localStorage.getItem(GUIDE_SEEN_KEY)) {

@@ -21,6 +21,8 @@ function boot(opts = {}) {
       runScripts: 'dangerously', url: 'https://localhost/', pretendToBeVisual: true, virtualConsole: vc,
       beforeParse(w) {
         w.scrollTo = () => {};
+        if (!w.crypto || !w.crypto.subtle) { try { Object.defineProperty(w, 'crypto', { value: require('node:crypto').webcrypto, configurable: true }); } catch (e) {} }
+        if (!w.TextEncoder) w.TextEncoder = TextEncoder;
         w.alert = m => errors.push('alert: ' + m);
         if (opts.ls) for (const [k, v] of Object.entries(opts.ls)) w.localStorage.setItem(k, v);
         if (opts.capacitor) w.Capacitor = opts.capacitor;
@@ -260,12 +262,101 @@ const capWith = plugin => ({ isNativePlatform: () => true, Plugins: { CapacitorS
     w = await boot({ capacitor: capWith(plug), wait: 600 });
     const colsNew = db.prepare(`PRAGMA table_info(snapshots)`).all().map(c => c.name);
     ok(colsNew.includes('explained'), 'ALTER TABLE thêm cột explained');
+    ok(db.prepare("select count(*) c from sqlite_master where name='transactions'").get().c === 1, 'bảng transactions tự được tạo khi nâng cấp');
     ok(w.eval('Store.backend') === 'sqlite' && w.eval(`state.accounts.some(a=>a.id==='old1')`), 'nâng cấp xong vẫn đọc được dữ liệu cũ');
     ok(w.eval('state.snapshots.length') >= 1 && w.eval(`state.snapshots.find(s=>s.id==='sn1').explained===null`), 'snapshot cũ có explained = null (dùng công thức cũ)');
     w.eval(`state.snapshots.forEach(s=>s.at='2020-01-01T00:00:00'); applyAccountDelta('old1', 100, 'in'); saveState();`); await w.eval('flushState()');
     const rows = db.prepare('SELECT explained FROM snapshots').all();
     ok(rows.some(r => r.explained !== null), 'ghi explained mới xuống DB được', JSON.stringify(rows));
     ok(errors.length === 0, 'không lỗi JS khi nâng cấp', errors.join('|'));
+    w.close();
+  }
+
+  console.log('T15 sổ cái: tổng giao dịch = thay đổi tiền ròng (mọi loại thao tác)');
+  {
+    let seed2 = 777; const r2 = () => (seed2 = (seed2 * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    for (let round = 0; round < 15; round++) {
+      w = await fresh();
+      w.eval(`state.accounts.push({id:'a1',name:'a1',type:'Ngân hàng',balance:50000000,limit:0,used:0,updatedAt:''},{id:'a2',name:'a2',type:'Tiền mặt',balance:8000000,limit:0,used:0,updatedAt:''},{id:'c1',name:'c1',type:'Credit',balance:0,limit:50000000,used:3000000,updatedAt:''});`);
+      const start = w.eval('state.accounts.reduce((s,a)=>s+accountLiquid(a),0)');
+      let sumBad = null;
+      for (let step = 0; step < 16 && !sumBad; step++) {
+        const ids = J(w, 'state.accounts.map(a=>a.id)'); if (!ids.length) break;
+        const pick = () => ids[Math.floor(r2() * ids.length)];
+        const amt = Math.round(r2() * 3000000 + 1000); const op = Math.floor(r2() * 7);
+        const meta = `{kind:'installment_pay'}`;
+        if (op === 0) w.eval(`applyAccountDelta('${pick()}',${amt},'out',${meta})`);
+        else if (op === 1) w.eval(`applyAccountDelta('${pick()}',${amt},'in',{kind:'income_receive'})`);
+        else if (op === 2) { const cash = J(w, `state.accounts.filter(a=>a.type!=='Credit').map(a=>a.id)`); if (cash.length) { const f = cash[Math.floor(r2() * cash.length)]; const t = pick(); if (t !== f) w.eval(`document.body.insertAdjacentHTML('beforeend','<select id="tf-from"><option value="${f}">f</option></select><select id="tf-to"><option value="${t}">t</option></select><input id="tf-amount" value="${amt}">'); saveTransfer({preventDefault(){}}); ['tf-from','tf-to','tf-amount'].forEach(i=>document.getElementById(i).remove());`); } }
+        else if (op === 3) { w.openAccountModal(); $(w, 'acc-name').value = 'N' + step; $(w, 'acc-type').value = 'Ngân hàng'; $(w, 'acc-balance').value = String(amt); w.saveAccount(nop, null); }
+        else if (op === 4 && ids.length > 1) w.deleteAccount(pick());
+        else if (op === 5) { w.openReconcileModal(); w.document.querySelectorAll('[data-reconcile-cash],[data-reconcile-credit]').forEach(el => { if (r2() < 0.6) el.value = String(Math.round(r2() * 20000000)); }); w.saveReconcile(nop); }
+        else if (op === 6) { const id = pick(); w.eval(`openAccountModal && 0; (function(){const a=state.accounts.find(x=>x.id==='${id}'); const b=accountLiquid(a); if(a.type==='Credit'){a.used+=${amt};}else{a.balance+=${amt};} recordTx(a.id, accountLiquid(a)-b, 'manual_edit'); recordAssetSnapshot();})()`); }
+        const nowLiq = w.eval('state.accounts.reduce((s,a)=>s+accountLiquid(a),0)');
+        const sum = w.eval('state.transactions.reduce((s,t)=>s+t.amount,0)');
+        if (Math.abs(start + sum - nowLiq) > 0.5) sumBad = `bước ${step} op ${op}: đầu ${start} + sổ cái ${sum} != hiện tại ${nowLiq}`;
+      }
+      ok(!sumBad, `vòng ${round + 1}: sổ cái khớp tiền ròng`, sumBad);
+      w.close(); if (sumBad) break;
+    }
+  }
+  {
+    w = await fresh();
+    addBank(w, 'b', 1000);
+    w.eval(`state.transactions=[]; applyAccountDelta('b',500,'in',{kind:'income_receive',refId:'x1'});`);
+    ok(w.eval('state.transactions.length') === 1 && w.eval('state.transactions[0].kind') === 'income_receive' && w.eval('state.transactions[0].amount') === 500, 'ghi đúng loại, số tiền, tham chiếu');
+    w.openLedgerModal(); ok($(w, 'modal-body').textContent.includes('Nhận thu nhập'), 'màn hình sổ cái hiển thị');
+    const exp = JSON.parse(w.eval('JSON.stringify(state)'));
+    ok(w.eval(`validateImportData(${JSON.stringify(exp)}).ok`) === true, 'file xuất (có transactions) vượt qua kiểm tra import');
+    ok(w.eval(`validateImportData({accounts:[],loans:[],installments:[],transactions:[{at:'2026-01-01T00:00:00',amount:'abc'}]}).ok`) === false, 'giao dịch sai kiểu bị từ chối');
+    w.close();
+  }
+
+  console.log('T16 khóa PIN');
+  {
+    w = await fresh();
+    ok(w.eval('lockSupported()') === true, 'môi trường hỗ trợ khóa PIN');
+    w.openLockModal();
+    $(w, 'lock-new').value = '2468'; $(w, 'lock-confirm').value = '2468'; $(w, 'lock-timeout').value = '0';
+    await w.saveLock(nop);
+    const raw = w.localStorage.getItem('vn_finance_lock_v1');
+    ok(!!raw && !raw.includes('2468'), 'đã lưu cấu hình, không chứa PIN rõ');
+    w.openLockModal(); $(w, 'lock-current').value = '2468'; $(w, 'lock-new').value = '1111'; $(w, 'lock-confirm').value = '2222';
+    await w.saveLock(nop);
+    ok(w.eval('verifyPin') && (await w.verifyPin('2468')) === true, 'PIN không đổi khi hai lần nhập không khớp');
+    const lsKeep = {}; for (let i = 0; i < w.localStorage.length; i++) { const k = w.localStorage.key(i); lsKeep[k] = w.localStorage.getItem(k); }
+    lsKeep.vn_finance_guide_seen_v1 = '1';
+    w.close();
+
+    w = await boot({ ls: lsKeep });
+    ok(!!$(w, 'lock-screen'), 'mở app khi đã bật khóa: hiện màn hình khóa');
+    for (const d of '1111') await w.lockPress(d);
+    ok(!!$(w, 'lock-screen') && $(w, 'lock-msg').textContent.includes('Sai PIN'), 'nhập sai: vẫn khóa, có thông báo');
+    for (const d of '2468') await w.lockPress(d);
+    ok(!$(w, 'lock-screen'), 'nhập đúng: mở khóa');
+    w.eval(`openLockModal(); document.getElementById('lock-timeout').value='0'`);
+    w.onAppHidden(); w.onAppVisible();
+    ok(!!$(w, 'lock-screen'), 'rời app (timeout 0) rồi quay lại: khóa lại');
+    for (const d of '2468') await w.lockPress(d);
+    // timeout dài
+    w.eval(`(function(){const c=readLockCfg(); c.timeoutSec=300; localStorage.setItem(LOCK_KEY, JSON.stringify(c));})()`);
+    w.onAppHidden(); w.onAppVisible();
+    ok(!$(w, 'lock-screen'), 'rời app ngắn hơn thời gian chờ: không khóa');
+    w.eval(`(function(){const c=readLockCfg(); c.timeoutSec=0; localStorage.setItem(LOCK_KEY, JSON.stringify(c));})()`);
+    w.onAppHidden(); w.onAppVisible();
+    for (let n = 0; n < 5; n++) for (const d of '9999') await w.lockPress(d);
+    ok($(w, 'lock-msg').textContent.includes('chờ'), 'sai 5 lần: bị khóa tạm thời');
+    for (const d of '2468') await w.lockPress(d);
+    ok(!!$(w, 'lock-screen'), 'trong thời gian khóa tạm, PIN đúng cũng chưa được nhận');
+    w.close();
+
+    w = await boot({ ls: lsKeep });
+    for (const d of '2468') await w.lockPress(d);
+    w.openLockModal(); $(w, 'lock-current').value = '0000';
+    await w.disableLock();
+    ok(!!w.localStorage.getItem('vn_finance_lock_v1'), 'tắt khóa với PIN sai: bị từ chối');
+    $(w, 'lock-current').value = '2468'; await w.disableLock();
+    ok(!w.localStorage.getItem('vn_finance_lock_v1'), 'tắt khóa với PIN đúng: được');
     w.close();
   }
 

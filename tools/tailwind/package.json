@@ -1,0 +1,9 @@
+{
+  "name": "tai-chinh-tailwind",
+  "private": true,
+  "description": "Sinh docs/assets/tailwind.css từ các class dùng trong docs/index.html",
+  "scripts": {
+    "build": "tailwindcss -c tailwind.config.js -i input.css -o ../../docs/assets/tailwind.css --minify"
+  },
+  "devDependencies": { "tailwindcss": "3.4.17" }
+}
