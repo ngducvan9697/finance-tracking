@@ -462,6 +462,60 @@ const capWith = plugin => ({ isNativePlatform: () => true, Plugins: { CapacitorS
     w.close();
   }
 
+
+  console.log('T18 lịch trả theo tháng + sửa thời hạn subscription');
+  {
+    w = await fresh();
+    const { cur, prev, next } = months(w);
+    const day = k => `${k}-10`;
+    w.eval(`state.installments=[
+      {id:'a1',kind:'expense',name:'Chưa trả này',amount:100000,dueDate:'${day(cur)}',paid:false},
+      {id:'a2',kind:'expense',name:'Đã trả này',amount:200000,dueDate:'${day(cur)}',paid:true},
+      {id:'b1',kind:'expense',name:'Khoản kỳ sau',amount:300000,dueDate:'${day(next)}',paid:false},
+      {id:'p1',kind:'expense',name:'Khoản nợ cũ',amount:400000,dueDate:'${day(prev)}',paid:false}]`);
+    w.switchTab('schedule');
+    const html = () => $(w, 'app-content').innerHTML;
+    ok(html().includes('Chưa trả này') && html().includes('Đã trả này') && !html().includes('Khoản kỳ sau') && !html().includes('Khoản nợ cũ'), 'mặc định chỉ hiện tháng hiện tại');
+    ok(html().includes('quá hạn chưa trả ở các tháng trước') || prev === cur, 'có cảnh báo khoản quá hạn tháng trước');
+    ok(html().includes('line-through') && html().includes('w-5 h-5 rounded-md'), 'khoản đã trả hiện dạng dòng gọn');
+    const ev = (x0, x1) => [{ target: w.document.body, touches: [{ clientX: x0, clientY: 100 }] }, { changedTouches: [{ clientX: x1, clientY: 105 }] }];
+    let [a, b] = ev(300, 100); w.schedTouchStart(a); w.schedTouchEnd(b);
+    ok(w.eval('scheduleMonth') === next && html().includes('Khoản kỳ sau'), 'vuốt trái => sang tháng sau');
+    [a, b] = ev(100, 300); w.schedTouchStart(a); w.schedTouchEnd(b);
+    ok(w.eval('scheduleMonth') === null, 'vuốt phải => về tháng này');
+    [a, b] = ev(100, 300); w.schedTouchStart(a); w.schedTouchEnd(b);
+    ok(w.eval('scheduleMonth') === prev && html().includes('Khoản nợ cũ'), 'vuốt phải nữa => tháng trước');
+    [a, b] = ev(100, 300); w.schedTouchStart(a); w.schedTouchEnd(b);
+    ok(w.eval('scheduleMonth') === prev, 'không vuốt vượt quá tháng đầu tiên có dữ liệu');
+    [a, b] = ev(100, 130); w.schedTouchStart(a); w.schedTouchEnd(b);
+    ok(w.eval('scheduleMonth') === prev, 'vuốt ngắn không đổi tháng');
+    w.setScheduleMonth(null); w.setScheduleView('all');
+    ok(html().includes('Chưa trả này') && html().includes('Khoản kỳ sau'), 'chế độ Tất cả hiện nhiều tháng');
+    w.toggleScheduleFilters();
+    ok(html().includes('Xóa bộ lọc') === false && html().includes('Chưa trả') , 'bộ lọc mở được');
+    w.setScheduleView('month');
+
+    // subscription: đổi thời hạn
+    w.eval('state=normalizeState({})');
+    const start = w.eval(`getTodayStr()`);
+    w.eval(`state.subscriptions=[{id:'s1',name:'Gym',note:'',amount:300000,startDate:'${start}',termMonths:6,active:true}]; state.installments=generateSubInstallments(state.subscriptions[0],new Set());`);
+    const cnt = () => w.eval(`state.installments.filter(i=>i.sourceId==='s1').length`);
+    ok(cnt() === 6, 'sub 6 tháng có 6 kỳ');
+    w.eval(`state.installments.find(i=>i.periodNumber===1).paid=true`);
+    const setTerm = async v => { w.openSubModal('s1'); $(w, 'sub-term-edit').value = v; await w.saveSub(nop, 's1'); };
+    await setTerm('3');
+    ok(cnt() === 3 && w.eval(`state.subscriptions[0].termMonths`) === 3 && w.eval(`state.installments.every(i=>i.totalPeriods===3)`), 'rút ngắn còn 3 tháng: xóa kỳ thừa chưa trả');
+    await setTerm('9');
+    ok(cnt() === 9 && w.eval(`state.installments.filter(i=>i.paid).length`) === 1, 'kéo dài lên 9 tháng: thêm kỳ mới, giữ kỳ đã trả');
+    w.eval(`state.installments.find(i=>i.periodNumber===2).paid=true`);
+    await setTerm('1');
+    ok(cnt() === 9 && w.eval(`state.subscriptions[0].termMonths`) === 9, 'không cho đặt thời hạn nhỏ hơn số kỳ đã trả');
+    await setTerm('');
+    ok(w.eval(`state.subscriptions[0].termMonths`) === 0 && w.eval(`state.installments.every(i=>i.totalPeriods===null)`) && cnt() >= 9, 'đổi sang không giới hạn');
+    ok(w.eval(`new Set(state.installments.filter(i=>i.sourceId==='s1').map(i=>i.periodNumber)).size`) === cnt(), 'không trùng kỳ');
+    w.close();
+  }
+
   console.log(`\nKẾT QUẢ: ${pass} đạt, ${fail} lỗi; lỗi JS bắt được: ${errors.length ? errors.join(' | ') : 'không'}`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('LỖI TEST', e); process.exit(2); });
