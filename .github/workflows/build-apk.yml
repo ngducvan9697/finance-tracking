@@ -1,13 +1,36 @@
 name: Build APK
 
+# main: chạy kiểm thử, dựng APK chính và phát hành (Releases) để app trên máy tự báo bản mới.
+# thu:  chạy kiểm thử, dựng APK thử (tên và dữ liệu riêng, cài song song), để ở nhánh apk-thu. Không phát hành.
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, thu]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kiểm thử và chạy kịch bản
+        working-directory: tests
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      BAN_THU: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && '0' || '1' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,6 +47,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - run: npm ci
+
+      - name: Ghi số phiên bản
+        run: |
+          sed -i "s/__APPN__/${GITHUB_RUN_NUMBER}/g" docs/index.html
+          if [ "$BAN_THU" = "1" ]; then
+            sed -i "s/__APPTHU__/1/g" docs/index.html
+            sed -i "s#>Tài chính</string>#>Tài chính (thử)</string>#g" android/app/src/main/res/values/strings.xml
+          fi
+
       - run: npx cap sync android
 
       - name: Build debug APK
@@ -31,8 +63,30 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../tai-chinh.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: tai-chinh-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: tai-chinh.apk
+
+      - name: Để APK thử ở nhánh apk-thu
+        if: env.BAN_THU == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk" && cp tai-chinh.apk "$RUNNER_TEMP/apk/tai-chinh-thu.apk" && cd "$RUNNER_TEMP/apk"
+          git init -q -b apk-thu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tai-chinh-thu.apk
+          git commit -q -m "APK thử 1.0.${GITHUB_RUN_NUMBER} từ ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apk-thu
+
+      - name: Phát hành bản chính
+        if: env.BAN_THU == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${GITHUB_RUN_NUMBER}" tai-chinh.apk --target "$GITHUB_SHA" --latest \
+            --title "Tài chính 1.0.${GITHUB_RUN_NUMBER}" --notes "Tải tai-chinh.apk rồi cài đè, dữ liệu trên máy giữ nguyên."
